@@ -1,0 +1,1424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Ten simple finance tools: build a portfolio, analyse risk, compare companies, check financial statements, test trading strategies. Every result as a PDF.">
+<title>Portfolio Rebalancer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Jost:wght@300;400;500&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<style>
+/* Layout: a small site with a home page and separate tools ("segments"). Calm single column per tool. Deliberately light-only (soft neutrals). */
+:root {
+  --ivory: #FAF7F2;
+  --oat: #F2ECE4;
+  --linen: #E6DDD2;
+  --mocha: #9C8370;
+  --mocha-deep: #7E6857;
+  --espresso: #3B3430;
+  --taupe: #8E847B;
+  --white: #FFFFFF;
+  --sage: #6F7D64;
+  --sage-bg: #E8ECE2;
+  --rose: #A2675C;
+  --rose-bg: #F3E4DF;
+  --sand-bg: #EFE9E1;
+  --serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --sans: "Jost", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { background: var(--ivory); }
+body {
+  color: var(--espresso); font-family: var(--sans); font-weight: 300; font-size: 16px; line-height: 1.6; margin: 0;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 40px;
+}
+.wrap { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 26px; }
+
+/* top bar */
+.top { display: flex; justify-content: space-between; align-items: center; gap: 12px 20px; flex-wrap: wrap; padding-bottom: 14px; border-bottom: 1px solid var(--linen); }
+.logo { font-family: var(--serif); font-size: 1.4rem; font-weight: 500; letter-spacing: 0.02em; color: var(--espresso); text-decoration: none; }
+.nav { display: flex; gap: 6px; flex-wrap: wrap; }
+.nav a { color: var(--taupe); text-decoration: none; font-size: 0.78rem; letter-spacing: 0.14em; text-transform: uppercase; padding: 7px 12px; border-radius: 999px; }
+.nav a:hover { color: var(--espresso); background: var(--oat); }
+.nav a[aria-current="page"] { color: var(--ivory); background: var(--espresso); }
+.foot { font-size: 0.8rem; color: var(--taupe); font-style: italic; border-top: 1px solid var(--linen); padding-top: 14px; margin: 0; text-align: center; }
+
+/* type */
+.screen { display: flex; flex-direction: column; gap: 22px; }
+.eyebrow { font-size: 0.72rem; letter-spacing: 0.28em; text-transform: uppercase; color: var(--taupe); margin: 0; }
+h1, h2 { font-family: var(--serif); font-weight: 400; margin: 0; text-wrap: balance; letter-spacing: 0.005em; }
+h1 { font-size: clamp(2.4rem, 7vw, 3.4rem); line-height: 1.05; }
+h2 { font-size: clamp(1.9rem, 5vw, 2.4rem); line-height: 1.1; }
+h3 { font-family: var(--serif); font-weight: 500; font-size: 1.4rem; margin: 0; }
+.lede { color: var(--taupe); font-size: 1.05rem; margin: 0; max-width: 36rem; }
+.small { font-size: 0.85rem; color: var(--taupe); margin: 0; }
+.italic { font-style: italic; }
+
+/* home */
+.tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 560px) { .tools { grid-template-columns: minmax(0, 1fr); } }
+.tool { background: var(--white); border: 1px solid var(--linen); border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 10px; text-decoration: none; color: var(--espresso); transition: border-color .2s, transform .2s; }
+.tool:hover { border-color: var(--mocha); transform: translateY(-2px); }
+.tool .tname { font-family: var(--serif); font-size: 1.7rem; line-height: 1.1; }
+.tool .tdesc { color: var(--taupe); font-size: 0.95rem; flex: 1; }
+.tool .go { font-size: 0.72rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--mocha-deep); }
+.soon { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; }
+@media (max-width: 560px) { .soon { grid-template-columns: minmax(0, 1fr); } }
+.soon div { border: 1px dashed var(--linen); border-radius: 12px; padding: 10px 14px; font-size: 0.92rem; color: var(--taupe); display: flex; justify-content: space-between; gap: 10px; }
+.soon span { font-size: 0.66rem; letter-spacing: 0.16em; text-transform: uppercase; white-space: nowrap; align-self: center; }
+
+/* progress (builder) */
+.steprow { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.step-label { font-size: 0.72rem; letter-spacing: 0.22em; text-transform: uppercase; color: var(--taupe); }
+.progress { height: 2px; background: var(--linen); border-radius: 2px; overflow: hidden; }
+.progress > div { height: 100%; background: var(--mocha); width: 0; transition: width .45s ease; }
+
+/* form */
+.field { display: flex; flex-direction: column; gap: 8px; }
+.field label, .label { font-size: 0.72rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--taupe); }
+input[type=text], input[type=number] {
+  font: 400 1.05rem var(--sans); color: var(--espresso); background: var(--white);
+  border: 1px solid var(--linen); border-radius: 12px; padding: 14px 16px; width: 100%; min-width: 0;
+}
+input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--mocha); outline-offset: 2px; }
+.money { position: relative; }
+.money span { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); font-family: var(--serif); font-size: 1.8rem; color: var(--taupe); }
+.money input { font-family: var(--serif); font-size: 2.2rem; padding: 14px 18px 14px 44px; font-variant-numeric: tabular-nums; }
+.quick { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* choices */
+.choices { display: flex; flex-direction: column; gap: 10px; }
+.choice {
+  text-align: left; background: var(--white); border: 1px solid var(--linen); border-radius: 14px;
+  padding: 16px 18px; font: 300 1rem var(--sans); color: var(--espresso); cursor: pointer;
+  display: flex; flex-direction: column; gap: 2px; transition: border-color .2s, background .2s;
+}
+.choice:hover { border-color: var(--mocha); }
+.choice[aria-pressed="true"] { border-color: var(--mocha); background: var(--oat); box-shadow: inset 0 0 0 1px var(--mocha); }
+.choice .t { font-weight: 400; }
+.choice .d { font-size: 0.85rem; color: var(--taupe); }
+.q { display: flex; flex-direction: column; gap: 12px; padding-bottom: 8px; }
+.q + .q { border-top: 1px solid var(--linen); padding-top: 22px; }
+.q-title { font-family: var(--serif); font-size: 1.35rem; font-weight: 500; margin: 0; }
+
+/* chips */
+.group { display: flex; flex-direction: column; gap: 10px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  border: 1px solid var(--linen); background: var(--white); color: var(--espresso); border-radius: 999px;
+  padding: 8px 14px; font: 300 0.9rem var(--sans); cursor: pointer; display: inline-flex; gap: 8px; align-items: baseline;
+}
+.chip b { font-weight: 500; letter-spacing: 0.04em; font-size: 0.8rem; }
+.chip:hover { border-color: var(--mocha); }
+.chip[aria-pressed="true"] { background: var(--mocha); border-color: var(--mocha); color: var(--ivory); }
+.addrow { display: flex; gap: 8px; }
+.addrow input { flex: 1; text-transform: uppercase; }
+
+/* buttons */
+.actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: 6px; }
+.btn {
+  border-radius: 999px; padding: 14px 28px; font: 400 0.78rem var(--sans); letter-spacing: 0.18em; text-transform: uppercase;
+  cursor: pointer; border: 1px solid var(--mocha); transition: background .2s, color .2s; text-decoration: none; display: inline-block;
+}
+.btn.primary { background: var(--espresso); border-color: var(--espresso); color: var(--ivory); }
+.btn.primary:hover { background: var(--mocha-deep); border-color: var(--mocha-deep); }
+.btn.ghost { background: transparent; color: var(--espresso); }
+.btn.ghost:hover { background: var(--oat); }
+.link { background: none; border: 0; color: var(--taupe); font: 300 0.88rem var(--sans); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; padding: 4px 0; }
+.hint { font-size: 0.85rem; color: var(--rose); margin: 0; min-height: 1.3em; }
+.toast { font-size: 0.85rem; color: var(--sage); min-height: 1.3em; margin: 0; }
+
+/* holdings rows */
+.hrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto; gap: 8px; align-items: center; }
+.hrow input[type=text] { text-transform: uppercase; }
+.x { background: none; border: 0; color: var(--taupe); font: 300 0.85rem var(--sans); cursor: pointer; padding: 8px; text-decoration: underline; text-underline-offset: 3px; }
+
+/* profile card */
+.profile { background: var(--white); border: 1px solid var(--linen); border-radius: 20px; padding: 26px; display: flex; flex-direction: column; gap: 14px; }
+.profile .pname { font-family: var(--serif); font-size: 2.6rem; line-height: 1; }
+.split { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--linen); }
+.split div { height: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.85rem; color: var(--taupe); }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; vertical-align: middle; }
+.scale { display: flex; gap: 6px; flex-wrap: wrap; }
+.scale .chip { font-size: 0.8rem; padding: 6px 12px; }
+
+/* results */
+.summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.stat { background: var(--white); border: 1px solid var(--linen); border-radius: 16px; padding: 14px 16px; min-width: 0; }
+.stat .k { font-size: 0.66rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--taupe); }
+.stat .v { font-family: var(--serif); font-size: 1.6rem; line-height: 1.2; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+@media (max-width: 480px) { .summary { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .summary .stat:first-child { grid-column: span 2; } }
+.alloc { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 24px; align-items: center; }
+@media (max-width: 560px) { .alloc { grid-template-columns: minmax(0, 1fr); justify-items: center; } }
+.donut { width: 200px; max-width: 100%; aspect-ratio: 1; }
+.alist { display: flex; flex-direction: column; gap: 8px; width: 100%; min-width: 0; }
+.aitem { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; font-size: 0.92rem; align-items: baseline; }
+.aitem .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aitem .nm small { color: var(--taupe); margin-left: 6px; }
+.aitem .pc { color: var(--taupe); font-variant-numeric: tabular-nums; }
+.aitem .amt { font-variant-numeric: tabular-nums; min-width: 6.5em; text-align: right; }
+.trades { display: flex; flex-direction: column; border-top: 1px solid var(--linen); }
+.trade { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--linen); }
+.tag { font-size: 0.66rem; letter-spacing: 0.18em; text-transform: uppercase; text-align: center; padding: 5px 0; border-radius: 999px; font-weight: 400; }
+.tag.BUY { background: var(--sage-bg); color: var(--sage); }
+.tag.SELL { background: var(--rose-bg); color: var(--rose); }
+.tag.HOLD { background: var(--sand-bg); color: var(--taupe); }
+.tag.KEEP { background: var(--oat); color: var(--mocha-deep); }
+.trade .what { min-width: 0; }
+.trade .what .tk { font-weight: 400; letter-spacing: 0.04em; }
+.trade .what .why { font-size: 0.82rem; color: var(--taupe); }
+.trade .amt { font-family: var(--serif); font-size: 1.3rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* compare */
+.cos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 480px) { .cos { grid-template-columns: minmax(0, 1fr); } }
+.co { display: flex; gap: 6px; align-items: center; }
+.co input { flex: 1; }
+.tablewrap { overflow-x: auto; border: 1px solid var(--linen); border-radius: 16px; background: var(--white); }
+table.grid { border-collapse: collapse; width: 100%; min-width: 480px; }
+table.grid th, table.grid td { padding: 10px 12px; border-bottom: 1px solid var(--linen); text-align: left; vertical-align: middle; }
+table.grid tr:last-child td { border-bottom: 0; }
+table.grid th { font-size: 0.68rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--taupe); font-weight: 400; }
+table.grid td.pl { font-size: 0.92rem; min-width: 150px; }
+table.grid td.pl, table.grid th:first-child { position: sticky; left: 0; background: var(--white); z-index: 1; box-shadow: 1px 0 0 var(--linen); }
+table.grid td.pl small { display: block; color: var(--taupe); font-size: 0.78rem; line-height: 1.35; }
+table.grid input { padding: 9px 10px; font-size: 0.95rem; border-radius: 10px; min-width: 80px; font-variant-numeric: tabular-nums; }
+.metric { display: flex; flex-direction: column; gap: 8px; padding: 16px 0; border-bottom: 1px solid var(--linen); }
+.metric .mh { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.metric .mt { font-family: var(--serif); font-size: 1.3rem; font-weight: 500; }
+.metric .rule { font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--taupe); }
+.bar { display: grid; grid-template-columns: 110px minmax(0, 1fr) 80px; gap: 10px; align-items: center; font-size: 0.88rem; }
+.bar .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar .track { height: 10px; background: var(--oat); border-radius: 999px; overflow: hidden; }
+.bar .fill { height: 100%; background: var(--linen); border-radius: 999px; }
+.bar.win .fill { background: var(--sage); }
+.bar.win .n { font-weight: 500; }
+.bar .val { text-align: right; font-variant-numeric: tabular-nums; }
+.metric .say { font-size: 0.9rem; color: var(--taupe); margin: 0; }
+.score { display: flex; flex-direction: column; gap: 8px; }
+.score .row { display: flex; justify-content: space-between; gap: 12px; padding: 12px 16px; background: var(--white); border: 1px solid var(--linen); border-radius: 14px; }
+.score .row.top { border-color: var(--sage); background: var(--sage-bg); }
+.score .row b { font-weight: 500; }
+
+/* intro */
+.hello { background: var(--white); border: 1px solid var(--linen); border-radius: 20px; padding: 22px 24px; display: flex; flex-direction: column; gap: 6px; }
+.hello p { margin: 0; color: var(--taupe); font-size: 1rem; max-width: 38rem; }
+.hello .hello-t { font-family: var(--serif); font-size: 1.9rem; line-height: 1.1; color: var(--espresso); }
+
+/* generic tools */
+.tool.mini { padding: 18px; gap: 6px; }
+.tool.mini .tname { font-size: 1.4rem; }
+.tool.mini .tdesc { font-size: 0.88rem; }
+.fgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 520px) { .fgrid { grid-template-columns: minmax(0, 1fr); } }
+.fgrid .full { grid-column: 1 / -1; }
+.field .u { font-size: 0.78rem; color: var(--taupe); letter-spacing: 0; text-transform: none; }
+textarea { font: 400 0.95rem var(--sans); color: var(--espresso); background: var(--white); border: 1px solid var(--linen); border-radius: 12px; padding: 12px 14px; width: 100%; min-width: 0; resize: vertical; line-height: 1.5; }
+textarea:focus-visible, select:focus-visible { outline: 2px solid var(--mocha); outline-offset: 2px; }
+select { font: 400 1rem var(--sans); color: var(--espresso); background: var(--white); border: 1px solid var(--linen); border-radius: 12px; padding: 13px 14px; width: 100%; }
+.btn.sm { padding: 10px 18px; font-size: 0.7rem; }
+.toolbar { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.exnote { font-size: 0.8rem; color: var(--mocha-deep); background: var(--oat); border-radius: 999px; padding: 4px 12px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.chart { background: var(--white); border: 1px solid var(--linen); border-radius: 16px; padding: 12px 8px 6px; }
+.chart svg { width: 100%; height: auto; display: block; }
+.legend2 { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.8rem; color: var(--taupe); padding: 6px 10px 4px; }
+.verdict { border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 6px; }
+.verdict.good { background: var(--sage-bg); }
+.verdict.bad { background: var(--rose-bg); }
+.verdict.mid { background: var(--sand-bg); }
+.verdict .vt { font-family: var(--serif); font-size: 1.6rem; line-height: 1.15; }
+.rating { font-size: 0.64rem; letter-spacing: 0.16em; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+.rating.good { background: var(--sage-bg); color: var(--sage); }
+.rating.ok { background: var(--sand-bg); color: var(--mocha-deep); }
+.rating.bad { background: var(--rose-bg); color: var(--rose); }
+.rlist { display: flex; flex-direction: column; border-top: 1px solid var(--linen); }
+.ritem { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--linen); }
+.ritem .rn { min-width: 0; }
+.ritem .rn small { display: block; color: var(--taupe); font-size: 0.8rem; line-height: 1.4; }
+.ritem .rv { font-family: var(--serif); font-size: 1.25rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.quote { border-left: 2px solid var(--mocha); padding: 4px 0 4px 14px; margin: 0; font-style: italic; color: var(--espresso); font-size: 0.95rem; }
+.pairs { width: 100%; border-collapse: collapse; min-width: 420px; }
+.pairs th, .pairs td { padding: 8px 10px; border-bottom: 1px solid var(--linen); text-align: left; }
+.pairs th { font-size: 0.68rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--taupe); font-weight: 400; }
+.pairs td:first-child { font-size: 0.9rem; min-width: 160px; }
+.pairs input { padding: 9px 10px; font-size: 0.95rem; border-radius: 10px; min-width: 90px; }
+.memo { background: var(--white); border: 1px solid var(--linen); border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 14px; }
+.memo h4 { font-family: var(--serif); font-weight: 500; font-size: 1.2rem; margin: 0; }
+.memo p { margin: 0; white-space: pre-wrap; }
+.copybox { width: 100%; min-height: 160px; font-size: 0.85rem; }
+.rowh { display: grid; grid-template-columns: minmax(0, 1.2fr) repeat(3, minmax(0, 1fr)) auto; gap: 6px; align-items: center; }
+.rowh input { padding: 10px; font-size: 0.95rem; }
+@media (max-width: 520px) { .rowh { grid-template-columns: minmax(0, 1.2fr) repeat(3, minmax(0, 1fr)); gap: 4px; } .rowh input { padding: 9px 6px; font-size: 0.88rem; } .rowh .x { grid-column: 1 / -1; justify-self: start; padding: 2px 0 6px; } .rowh.head .label { font-size: 0.58rem; letter-spacing: 0.08em; } }
+
+@media (prefers-reduced-motion: reduce) { .progress > div, .choice, .chip, .btn, .tool { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="logo" href="#home">Portfolio Rebalancer</a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#home" data-r="home">All tools</a>
+    </nav>
+  </header>
+  <main id="view" aria-live="polite"></main>
+  <p class="foot">Trading involves risk. This is for educational purposes only.</p>
+</div>
+
+<script>
+(function () {
+  /* ================= Shared helpers ================= */
+  const $ = (s, r = document) => r.querySelector(s);
+  const view = $("#view");
+  const money = (n, d = 0) => "$" + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const num = (v) => { const x = parseFloat(String(v).replace(/[^0-9.]/g, "")); return isFinite(x) && x > 0 ? x : 0; };
+  const load = (k, fallback) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v && typeof v === "object" ? Object.assign(fallback, v) : fallback; } catch (e) { return fallback; } };
+  const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const DISCLAIMER = "Trading involves risk. This is for educational purposes only.";
+
+  // PDF building blocks (same look for every tool)
+  const C = { mocha: [156, 131, 112], esp: [59, 52, 48], taupe: [142, 132, 123], linen: [230, 221, 210], ivory: [250, 247, 242], sage: [111, 125, 100], rose: [162, 103, 92] };
+  function pdfStart(title, subtitle) {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit: "pt", format: "a4" });
+    const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 56;
+    const paint = () => { doc.setFillColor(...C.ivory); doc.rect(0, 0, W, H, "F"); };
+    paint();
+    doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(...C.taupe);
+    doc.text("PORTFOLIO REBALANCER", M, 60, { charSpace: 2 });
+    doc.text(new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }).toUpperCase(), W - M, 60, { align: "right", charSpace: 1 });
+    doc.setFont("times", "normal"); doc.setFontSize(32); doc.setTextColor(...C.esp); doc.text(title, M, 108);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(...C.taupe); doc.text(subtitle, M, 130);
+    return { doc, W, H, M, paint };
+  }
+  function pdfTable(p, startY, title, head, body, opts = {}) {
+    const { doc, M } = p;
+    if (startY > p.H - 120) { doc.addPage(); p.paint(); startY = 60; }
+    doc.setFont("times", "normal"); doc.setFontSize(16); doc.setTextColor(...C.esp); doc.text(title, M, startY);
+    doc.autoTable({
+      startY: startY + 10, head: [head], body, margin: { left: M, right: M, top: 60, bottom: 64 }, theme: "plain",
+      styles: { font: "helvetica", fontSize: 9.5, textColor: C.esp, cellPadding: { top: 7, bottom: 7, left: 4, right: 4 }, lineColor: C.linen, lineWidth: { bottom: 0.6 } },
+      headStyles: { fontSize: 7, textColor: C.taupe, fontStyle: "normal", lineWidth: { bottom: 0.8 }, lineColor: C.mocha },
+      columnStyles: opts.columnStyles || {},
+      willDrawPage: (d) => { if (d.pageNumber > 1) p.paint(); },
+      didParseCell: opts.didParseCell,
+    });
+    return doc.lastAutoTable.finalY;
+  }
+  function pdfLines(p, y, title, lines) {
+    const { doc, M, W } = p;
+    if (y > p.H - 120) { doc.addPage(); p.paint(); y = 60; }
+    doc.setFont("times", "normal"); doc.setFontSize(16); doc.setTextColor(...C.esp); doc.text(title, M, y); y += 20;
+    doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(...C.esp);
+    lines.forEach((l) => {
+      const wrapped = doc.splitTextToSize("•  " + l, W - 2 * M);
+      if (y + wrapped.length * 13 > p.H - 60) { doc.addPage(); p.paint(); y = 60; doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(...C.esp); }
+      doc.text(wrapped, M, y); y += wrapped.length * 13 + 4;
+    });
+    return y;
+  }
+  function pdfFinish(p, filename, toastEl) {
+    const { doc, M, H } = p;
+    const pages = doc.getNumberOfPages();
+    for (let i = 1; i <= pages; i++) {
+      doc.setPage(i); doc.setFont("helvetica", "italic"); doc.setFontSize(8); doc.setTextColor(...C.taupe);
+      doc.text(DISCLAIMER, M, H - 36);
+    }
+    doc.save(filename);
+    if (toastEl) toastEl.textContent = "Your PDF is downloading.";
+    return doc;
+  }
+  function pdfFail(toastEl) {
+    if (!toastEl) return;
+    toastEl.style.color = "var(--rose)";
+    toastEl.textContent = "The PDF couldn't be created here. It works on your own website address.";
+  }
+  const slug = (s) => String(s || "").trim().replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase();
+
+  /* ================= Home ================= */
+  const TOOL_GROUPS = [
+    ["Your portfolio", [
+      ["builder", "Build a portfolio", "Your budget + your risk level + companies you like = a plan of what to buy, sell and hold."],
+      ["risk", "Portfolio risk analyser", "How risky is your portfolio? Volatility, Sharpe ratio, VaR and which holding adds the most risk."],
+      ["montecarlo", "Monte Carlo simulation", "Run 1,000 possible futures for your money and see the good, normal and bad cases."],
+    ]],
+    ["Companies", [
+      ["compare", "Compare companies", "Pick 2 to 4 companies and the numbers you care about. See who wins on each one."],
+      ["statements", "Financial statement analyser", "Type in the numbers from the income statement and balance sheet. Get margins, ROE, debt and more, rated."],
+      ["fraud", "Fraud detector", "The Beneish M-Score: checks if a company's numbers look like they might be manipulated."],
+      ["earnings", "Earnings call analyser", "Paste an earnings call transcript. See the tone, the guidance and what management keeps talking about."],
+      ["memo", "Investment memo", "Write a clean one-page memo on a stock, and get a prompt to ask an AI for feedback."],
+    ]],
+    ["Trading strategies", [
+      ["macross", "Moving average crossover", "Test the classic \"buy when the short average crosses above the long one\" strategy on real prices."],
+      ["pairs", "Pairs trading", "Two stocks that usually move together. Find when they drift apart and test trading it."],
+    ]],
+  ];
+  function renderHome() {
+    let n = 0;
+    view.innerHTML = `<section class="screen">
+      <div class="hello">
+        <p class="hello-t">Hey, I'm Beril.</p>
+        <p>I'm learning finance, and I built these tools to practise what I'm learning: building portfolios, reading company numbers and testing trading ideas. Feel free to play around with them, and download your results as a PDF.</p>
+      </div>
+      <p class="eyebrow">Finance tools</p>
+      <h1>Learn investing by doing it.</h1>
+      <p class="lede">Ten simple tools to plan a portfolio, analyse companies and test trading ideas. Every result can be saved as a PDF.</p>
+      ${TOOL_GROUPS.map(([g, list]) => `<div class="group"><span class="label">${g}</span><div class="tools">
+        ${list.map(([id, name, desc]) => `<a class="tool mini" href="#${id}"><span class="label">Tool ${++n}</span><span class="tname">${name}</span><span class="tdesc">${desc}</span><span class="go">Open</span></a>`).join("")}
+      </div></div>`).join("")}
+    </section>`;
+  }
+
+  /* ================= Tool 1: Portfolio builder ================= */
+  const PROFILES = [
+    { key: "conservative", name: "Conservative", stocks: 30, bonds: 60, cash: 10, maxOne: 4,
+      desc: "You really don't want to lose money. Most of it goes into bonds (safer), only a small part into stocks." },
+    { key: "moderate", name: "Moderate", stocks: 50, bonds: 45, cash: 5, maxOne: 6,
+      desc: "You want your money to grow a bit, but big drops would stress you out. So it's about half stocks, half bonds." },
+    { key: "balanced", name: "Balanced", stocks: 65, bonds: 32, cash: 3, maxOne: 8,
+      desc: "You're okay with some ups and downs. More stocks to grow, and some bonds as a backup." },
+    { key: "growth", name: "Growth", stocks: 80, bonds: 18, cash: 2, maxOne: 12,
+      desc: "You're investing for a long time and can handle the dips. Mostly stocks." },
+    { key: "aggressive", name: "Aggressive", stocks: 95, bonds: 5, cash: 0, maxOne: 20,
+      desc: "You want the most growth and you're fine with big swings. Almost everything in stocks." },
+  ];
+  const QUESTIONS = [
+    { id: "horizon", title: "When will you need this money?", opts: [
+      ["In less than 2 years", "", 1], ["In 2 to 5 years", "", 2], ["In 5 to 10 years", "", 3], ["In more than 10 years", "", 4]] },
+    { id: "drop", title: "Your portfolio drops 20% in one month. What do you do?", opts: [
+      ["Sell everything", "", 1], ["Sell some", "", 2], ["Wait, it'll come back", "", 3], ["Buy more, it's cheaper now", "", 4]] },
+    { id: "goal", title: "What's your main goal?", opts: [
+      ["Not losing money", "", 1], ["Small, steady gains", "", 2], ["Good growth, some risk", "", 3], ["Max growth", "", 4]] },
+    { id: "experience", title: "How much do you know about investing?", opts: [
+      ["Nothing yet", "", 1], ["The basics", "", 2], ["I invest sometimes", "", 3], ["A lot", "", 4]] },
+  ];
+  const STOCKS = [
+    ["Technology", [["AAPL", "Apple"], ["MSFT", "Microsoft"], ["NVDA", "Nvidia"], ["GOOGL", "Alphabet"], ["AMZN", "Amazon"], ["META", "Meta"], ["TSLA", "Tesla"], ["NFLX", "Netflix"]]],
+    ["Consumer & lifestyle", [["COST", "Costco"], ["KO", "Coca-Cola"], ["MCD", "McDonald's"], ["NKE", "Nike"], ["SBUX", "Starbucks"], ["DIS", "Disney"], ["ULTA", "Ulta Beauty"], ["LULU", "Lululemon"]]],
+    ["Health", [["LLY", "Eli Lilly"], ["JNJ", "Johnson & Johnson"], ["UNH", "UnitedHealth"], ["PFE", "Pfizer"]]],
+    ["Finance & energy", [["JPM", "JPMorgan"], ["V", "Visa"], ["MA", "Mastercard"], ["BRK.B", "Berkshire Hathaway"], ["XOM", "ExxonMobil"]]],
+    ["Funds (many stocks in one)", [["VOO", "S&P 500"], ["QQQ", "Nasdaq 100"], ["VXUS", "International"], ["SCHD", "Dividend stocks"]]],
+  ];
+  const NAMES = Object.fromEntries(STOCKS.flatMap(([, l]) => l));
+  const CORE = { t: "VTI", n: "Total US stock market fund" };
+  const BOND = { t: "BND", n: "Total bond market fund" };
+  const PALETTE = ["#9C8370", "#C7AE98", "#6F7D64", "#D4B8A8", "#5E4F45", "#A7B39A", "#B98F7E", "#E2D2C0", "#8E847B", "#CBBFA9"];
+  const STEPS = 6;
+
+  const blankS = () => ({ step: 0, name: "", amount: 10000, owns: null, answers: {}, profile: null, picks: [], holdings: [{ t: "", v: "" }] });
+  let S = load("pr-builder-v2", blankS());
+  const saveS = () => store("pr-builder-v2", S);
+
+  function scoreProfile() {
+    const vals = QUESTIONS.map((q) => S.answers[q.id]).filter(Boolean);
+    if (vals.length < QUESTIONS.length) return null;
+    const s = vals.reduce((a, b) => a + b, 0);
+    return s <= 6 ? "conservative" : s <= 9 ? "moderate" : s <= 12 ? "balanced" : s <= 14 ? "growth" : "aggressive";
+  }
+  const profile = () => PROFILES.find((p) => p.key === (S.profile || scoreProfile())) || PROFILES[2];
+
+  function buildPlan() {
+    const P = profile();
+    const cashIn = num(S.amount);
+    const owned = S.owns ? S.holdings.map((h) => ({ t: String(h.t).trim().toUpperCase(), v: num(h.v) })).filter((h) => h.t && h.v > 0) : [];
+    const current = {};
+    owned.forEach((h) => (current[h.t] = (current[h.t] || 0) + h.v));
+    const total = cashIn + owned.reduce((a, h) => a + h.v, 0);
+    const picks = S.picks.filter((t) => t !== CORE.t && t !== BOND.t);
+    const per = picks.length ? Math.min(P.maxOne, P.stocks / picks.length) : 0;
+    const coreW = Math.max(0, P.stocks - per * picks.length);
+    const targets = [];
+    picks.forEach((t) => targets.push({ t, n: NAMES[t] || t, w: per, kind: "Your pick" }));
+    if (coreW > 0.01) targets.push({ t: CORE.t, n: CORE.n, w: coreW, kind: "Spreads the risk" });
+    if (P.bonds > 0) targets.push({ t: BOND.t, n: BOND.n, w: P.bonds, kind: "Safer part" });
+    if (P.cash > 0) targets.push({ t: "CASH", n: "Cash savings", w: P.cash, kind: "Backup money" });
+    targets.forEach((x, i) => { x.value = (total * x.w) / 100; x.color = x.t === "CASH" ? "#E6DDD2" : PALETTE[i % PALETTE.length]; });
+    const band = Math.max(total * 0.01, 25);
+    const trades = [];
+    const tmap = Object.fromEntries(targets.map((x) => [x.t, x]));
+    const all = [...new Set([...targets.map((x) => x.t), ...Object.keys(current)])].filter((t) => t !== "CASH");
+    all.forEach((t) => {
+      const tgt = tmap[t] ? tmap[t].value : 0, cur = current[t] || 0, diff = tgt - cur;
+      let act, why;
+      if (!tmap[t]) { act = "SELL"; why = "Not in your plan"; }
+      else if (Math.abs(diff) < band && cur > 0) { act = "HOLD"; why = "Already about right"; }
+      else if (diff > 0) { act = "BUY"; why = cur > 0 ? "Add more to reach the target" : tmap[t].kind; }
+      else { act = "SELL"; why = "You have too much of it"; }
+      trades.push({ act, t, n: tmap[t] ? tmap[t].n : (NAMES[t] || "Current holding"), amount: act === "HOLD" ? 0 : Math.abs(diff), why });
+    });
+    const buys = trades.filter((x) => x.act === "BUY").reduce((a, x) => a + x.amount, 0);
+    const sells = trades.filter((x) => x.act === "SELL").reduce((a, x) => a + x.amount, 0);
+    const keepCash = Math.max(0, cashIn + sells - buys);
+    const order = { SELL: 0, BUY: 1, HOLD: 2 };
+    trades.sort((a, b) => order[a.act] - order[b.act] || b.amount - a.amount);
+    if (keepCash >= 1) trades.push({ act: "KEEP", t: "CASH", n: "Cash savings", amount: keepCash, why: "Keep it in a savings account" });
+    return { P, total, cashIn, targets, trades, buys, sells, keepCash };
+  }
+
+  function go(step) {
+    if (step === 5 && !S.owns) step = S.step < 5 ? 6 : 4;
+    S.step = Math.max(0, Math.min(STEPS, step));
+    saveS(); renderBuilder(); window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  const nav = (backLabel, nextLabel) => `
+    <div class="actions">
+      ${backLabel ? `<button class="btn ghost" id="back" type="button">${backLabel}</button>` : "<span></span>"}
+      <button class="btn primary" id="next" type="button">${nextLabel}</button>
+    </div><p class="hint" id="hint"></p>`;
+  function bindNav(onNext) {
+    const b = $("#back"); if (b) b.onclick = () => go(S.step - 1);
+    $("#next").onclick = onNext;
+  }
+  const progress = () => S.step === 0 ? "" : `<div class="steprow"><span class="step-label">Step ${S.step} of ${STEPS}</span></div>
+    <div class="progress" aria-hidden="true"><div style="width:${(S.step / STEPS) * 100}%"></div></div>`;
+
+  const screens = {
+    0() {
+      view.innerHTML = `<section class="screen">
+        <p class="eyebrow">Your portfolio · Build a portfolio</p>
+        <h2>Let's build your portfolio.</h2>
+        <p class="lede">Answer a few quick questions and get a simple plan: what to buy, sell or hold. You can download it as a PDF.</p>
+        <div class="field"><label for="name">Your first name (optional, goes on the PDF)</label>
+          <input type="text" id="name" maxlength="40" value="${esc(S.name)}" placeholder="e.g. Sophie" autocomplete="given-name"></div>
+        ${nav("", "Start")}
+      </section>`;
+      $("#name").oninput = (e) => { S.name = e.target.value; saveS(); };
+      bindNav(() => go(1));
+    },
+    1() {
+      view.innerHTML = `<section class="screen">${progress()}
+        <h2>How much do you want to invest?</h2>
+        <div class="field"><label for="amt">Amount</label>
+          <div class="money"><span>$</span><input type="number" id="amt" min="0" step="100" inputmode="decimal" value="${esc(S.amount)}"></div></div>
+        <div class="quick">${[1000, 5000, 10000, 25000, 50000].map((v) => `<button class="chip" type="button" data-v="${v}">${money(v)}</button>`).join("")}</div>
+        <div class="q"><p class="q-title">Do you already have investments?</p>
+          <div class="choices">
+            <button class="choice" type="button" data-own="0" aria-pressed="${S.owns === false}"><span class="t">No, starting from zero</span></button>
+            <button class="choice" type="button" data-own="1" aria-pressed="${S.owns === true}"><span class="t">Yes, I have some</span><span class="d">We'll tell you what to keep and what to sell</span></button>
+          </div></div>
+        ${nav("Back", "Next")}
+      </section>`;
+      $("#amt").oninput = (e) => { S.amount = e.target.value; saveS(); };
+      view.querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => { S.amount = +b.dataset.v; $("#amt").value = S.amount; saveS(); }));
+      view.querySelectorAll("[data-own]").forEach((b) => (b.onclick = () => { S.owns = b.dataset.own === "1"; saveS(); renderBuilder(); }));
+      bindNav(() => {
+        if (S.owns === null) return ($("#hint").textContent = "Pick yes or no first.");
+        if (!num(S.amount) && !S.owns) return ($("#hint").textContent = "Type an amount to invest.");
+        go(2);
+      });
+    },
+    2() {
+      view.innerHTML = `<section class="screen">${progress()}
+        <h2>How do you feel about risk?</h2>
+        <p class="lede">No right or wrong answers.</p>
+        ${QUESTIONS.map((q) => `<div class="q"><p class="q-title">${q.title}</p><div class="choices">
+          ${q.opts.map(([t, d, v]) => `<button class="choice" type="button" data-q="${q.id}" data-val="${v}" aria-pressed="${S.answers[q.id] === v}"><span class="t">${t}</span>${d ? `<span class="d">${d}</span>` : ""}</button>`).join("")}
+        </div></div>`).join("")}
+        ${nav("Back", "See my result")}
+      </section>`;
+      view.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => {
+        S.answers[b.dataset.q] = +b.dataset.val; S.profile = null; saveS();
+        b.parentElement.querySelectorAll(".choice").forEach((x) => x.setAttribute("aria-pressed", x === b));
+      }));
+      bindNav(() => {
+        const missing = QUESTIONS.filter((q) => !S.answers[q.id]).length;
+        if (missing) return ($("#hint").textContent = `Answer ${missing === 1 ? "the last question" : "all " + missing + " questions"} to continue.`);
+        go(3);
+      });
+    },
+    3() {
+      const P = profile();
+      view.innerHTML = `<section class="screen">${progress()}
+        <h2>You're a ${P.name.toLowerCase()} investor.</h2>
+        <div class="profile">
+          <span class="pname">${P.name}</span>
+          <p class="lede">${P.desc}</p>
+          <div class="split" aria-label="${P.stocks}% stocks, ${P.bonds}% bonds, ${P.cash}% cash">
+            <div style="width:${P.stocks}%;background:var(--mocha)"></div><div style="width:${P.bonds}%;background:#A7B39A"></div><div style="width:${P.cash}%;background:var(--linen)"></div>
+          </div>
+          <div class="legend">
+            <span><i class="dot" style="background:var(--mocha)"></i>${P.stocks}% stocks</span>
+            <span><i class="dot" style="background:#A7B39A"></i>${P.bonds}% bonds</span>
+            <span><i class="dot" style="background:var(--linen)"></i>${P.cash}% cash</span>
+          </div>
+        </div>
+        <div class="group"><span class="label">Doesn't sound like you? Pick another</span>
+          <div class="scale">${PROFILES.map((p) => `<button class="chip" type="button" data-p="${p.key}" aria-pressed="${p.key === P.key}">${p.name}</button>`).join("")}</div></div>
+        ${nav("Back", "Pick my stocks")}
+      </section>`;
+      view.querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => { S.profile = b.dataset.p; saveS(); renderBuilder(); }));
+      bindNav(() => go(4));
+    },
+    4() {
+      const P = profile();
+      const custom = S.picks.filter((t) => !NAMES[t]);
+      view.innerHTML = `<section class="screen">${progress()}
+        <h2>Pick the companies you like.</h2>
+        <p class="lede">Each one gets an equal part of your ${P.stocks}% in stocks (max ${P.maxOne}% each). The rest goes into a fund that holds lots of companies, to spread the risk.</p>
+        ${STOCKS.map(([g, list]) => `<div class="group"><span class="label">${g}</span><div class="chips">
+          ${list.map(([t, n]) => `<button class="chip" type="button" data-t="${t}" aria-pressed="${S.picks.includes(t)}">${n} <b>${t}</b></button>`).join("")}
+        </div></div>`).join("")}
+        <div class="group"><span class="label">Another company? Type its ticker</span>
+          <div class="addrow"><input type="text" id="custom" maxlength="10" placeholder="e.g. HD" autocomplete="off"><button class="btn ghost" id="addT" type="button">Add</button></div>
+          <div class="chips">${custom.map((t) => `<button class="chip" type="button" data-t="${esc(t)}" aria-pressed="true">${esc(t)} <b>remove</b></button>`).join("")}</div>
+        </div>
+        <p class="small italic">${S.picks.length ? `${S.picks.length} picked` : "Nothing picked yet. That's fine too, we'll just use a broad fund."}</p>
+        ${nav("Back", S.owns ? "Next" : "Make my plan")}
+      </section>`;
+      const toggle = (t) => { S.picks = S.picks.includes(t) ? S.picks.filter((x) => x !== t) : [...S.picks, t]; saveS(); renderBuilder(); };
+      view.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => toggle(b.dataset.t)));
+      const add = () => { const t = $("#custom").value.trim().toUpperCase().replace(/[^A-Z0-9.\-]/g, ""); if (!t) return; if (!S.picks.includes(t)) S.picks.push(t); saveS(); renderBuilder(); };
+      $("#addT").onclick = add;
+      $("#custom").onkeydown = (e) => { if (e.key === "Enter") add(); };
+      bindNav(() => go(5));
+    },
+    5() {
+      view.innerHTML = `<section class="screen">${progress()}
+        <h2>What do you already have?</h2>
+        <p class="lede">Write each ticker and how much it's worth today in dollars. You can find both in your broker app.</p>
+        <div class="group">
+          <div class="hrow"><span class="label">Ticker</span><span class="label">Value today</span><span></span></div>
+          ${S.holdings.map((h, i) => `<div class="hrow">
+            <input type="text" aria-label="Ticker" data-i="${i}" data-k="t" value="${esc(h.t)}" placeholder="AAPL" maxlength="10">
+            <input type="number" aria-label="Value in dollars" data-i="${i}" data-k="v" value="${esc(h.v)}" placeholder="2500" min="0" inputmode="decimal">
+            <button class="x" type="button" data-del="${i}">Remove</button></div>`).join("")}
+        </div>
+        <div><button class="link" id="addH" type="button">Add another one</button></div>
+        ${nav("Back", "Make my plan")}
+      </section>`;
+      view.querySelectorAll("input[data-i]").forEach((el) => (el.oninput = () => { S.holdings[+el.dataset.i][el.dataset.k] = el.value; saveS(); }));
+      view.querySelectorAll("[data-del]").forEach((b) => (b.onclick = () => { S.holdings.splice(+b.dataset.del, 1); if (!S.holdings.length) S.holdings.push({ t: "", v: "" }); saveS(); renderBuilder(); }));
+      $("#addH").onclick = () => { S.holdings.push({ t: "", v: "" }); saveS(); renderBuilder(); view.querySelector(`input[data-i="${S.holdings.length - 1}"]`).focus(); };
+      bindNav(() => {
+        const filled = S.holdings.filter((h) => String(h.t).trim() && num(h.v)).length;
+        if (!filled && !num(S.amount)) return ($("#hint").textContent = "Add at least one investment with its value, or go back and add money.");
+        go(6);
+      });
+    },
+    6() {
+      const plan = buildPlan();
+      const { P, total, targets, trades, buys, sells, keepCash } = plan;
+      let acc = 0; const R = 70, CIRC = 2 * Math.PI * R;
+      const arcs = targets.map((x) => { const len = (x.w / 100) * CIRC; const s = `<circle r="${R}" cx="100" cy="100" fill="none" stroke="${x.color}" stroke-width="26" stroke-dasharray="${len} ${CIRC - len}" stroke-dashoffset="${-acc}" transform="rotate(-90 100 100)"></circle>`; acc += len; return s; }).join("");
+      const who = S.name.trim() ? esc(S.name.trim()) + "'s" : "Your";
+      view.innerHTML = `<section class="screen">${progress()}
+        <p class="eyebrow">${P.name} profile</p>
+        <h2>${who} portfolio</h2>
+        <div class="summary">
+          <div class="stat"><div class="k">Total value</div><div class="v">${money(total)}</div></div>
+          <div class="stat"><div class="k">To buy</div><div class="v">${money(buys)}</div></div>
+          <div class="stat"><div class="k">To sell</div><div class="v">${money(sells)}</div></div>
+        </div>
+        <h3>Your mix</h3>
+        <div class="alloc">
+          <svg class="donut" viewBox="0 0 200 200" role="img" aria-label="Portfolio mix chart">
+            <circle r="${R}" cx="100" cy="100" fill="none" stroke="#E6DDD2" stroke-width="26"></circle>${arcs}
+            <text x="100" y="96" text-anchor="middle" font-family="Cormorant Garamond, Georgia, serif" font-size="30" fill="#3B3430">${P.stocks}%</text>
+            <text x="100" y="118" text-anchor="middle" font-family="Jost, sans-serif" font-size="10" letter-spacing="2" fill="#8E847B">IN STOCKS</text>
+          </svg>
+          <div class="alist">${targets.map((x) => `<div class="aitem"><span class="nm"><i class="dot" style="background:${x.color}"></i>${x.t === "CASH" ? "Cash" : esc(x.t)}<small>${esc(x.n)}</small></span><span class="pc">${x.w.toFixed(1)}%</span><span class="amt">${money(x.value)}</span></div>`).join("")}</div>
+        </div>
+        <h3>What to do</h3>
+        <div class="trades">${trades.map((x) => `<div class="trade">
+          <span class="tag ${x.act}">${x.act === "KEEP" ? "Keep" : x.act}</span>
+          <span class="what"><span class="tk">${x.t === "CASH" ? "Cash" : esc(x.t)}</span> <span class="why">· ${esc(x.n)}</span><br><span class="why">${esc(x.why)}</span></span>
+          <span class="amt">${x.act === "HOLD" ? "—" : money(x.amount)}</span></div>`).join("")}</div>
+        <p class="small">Amounts are in dollars. Most broker apps let you buy by dollar amount, so you don't need to count shares.</p>
+        <div class="actions">
+          <button class="btn ghost" id="back" type="button">Change my answers</button>
+          <button class="btn primary" id="pdf" type="button">Download PDF</button>
+        </div>
+        <p class="toast" id="toast"></p>
+        <div><button class="link" id="restart" type="button">Start over</button></div>
+      </section>`;
+      $("#back").onclick = () => go(S.owns ? 5 : 4);
+      $("#pdf").onclick = () => builderPDF(plan);
+      $("#restart").onclick = () => { S = blankS(); saveS(); renderBuilder(); };
+    },
+  };
+  function renderBuilder() { (screens[S.step] || screens[0])(); }
+
+  function builderPDF(plan) {
+    const toast = $("#toast");
+    try {
+      const p = pdfStart((S.name.trim() ? S.name.trim() + "'s" : "Your") + " portfolio", `${plan.P.name} profile  ·  ${plan.P.stocks}% stocks  ·  ${plan.P.bonds}% bonds  ·  ${plan.P.cash}% cash`);
+      const { doc, W, M } = p;
+      const stats = [["TOTAL VALUE", money(plan.total)], ["TO BUY", money(plan.buys)], ["TO SELL", money(plan.sells)]];
+      const bw = (W - 2 * M - 20) / 3;
+      stats.forEach(([k, v], i) => {
+        const x = M + i * (bw + 10);
+        doc.setDrawColor(...C.linen); doc.setFillColor(255, 255, 255); doc.roundedRect(x, 150, bw, 58, 8, 8, "FD");
+        doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(...C.taupe); doc.text(k, x + 14, 170, { charSpace: 1.2 });
+        doc.setFont("times", "normal"); doc.setFontSize(18); doc.setTextColor(...C.esp); doc.text(v, x + 14, 195);
+      });
+      let x0 = M; const barW = W - 2 * M;
+      plan.targets.forEach((t) => { const w = (t.w / 100) * barW; const c = t.color.match(/\w\w/g).map((h) => parseInt(h, 16)); doc.setFillColor(...c); doc.rect(x0, 232, w, 8, "F"); x0 += w; });
+      let y = pdfTable(p, 272, "Your mix", ["INVESTMENT", "NAME", "SHARE", "AMOUNT"],
+        plan.targets.map((t) => [t.t === "CASH" ? "Cash" : t.t, t.n, t.w.toFixed(1) + "%", money(t.value)]),
+        { columnStyles: { 2: { halign: "right" }, 3: { halign: "right" } } });
+      pdfTable(p, y + 34, "What to do", ["ACTION", "INVESTMENT", "WHY", "AMOUNT"],
+        plan.trades.map((t) => [t.act, t.t === "CASH" ? "Cash" : `${t.t}  ${t.n}`, t.why, t.act === "HOLD" ? "-" : money(t.amount)]),
+        { columnStyles: { 3: { halign: "right" } }, didParseCell: (d) => {
+          if (d.section === "body" && d.column.index === 0) { const v = d.cell.raw; d.cell.styles.textColor = v === "BUY" ? C.sage : v === "SELL" ? C.rose : C.taupe; d.cell.styles.fontStyle = "bold"; }
+        } });
+      return pdfFinish(p, (S.name.trim() ? slug(S.name) + "-" : "") + "portfolio.pdf", toast);
+    } catch (e) { pdfFail(toast); }
+  }
+
+  /* ================= Tool 2: Compare companies ================= */
+  const PARAMS = [
+    { id: "pe", label: "P/E ratio", unit: "x", better: "low", info: "How much you pay for $1 of profit. Lower = cheaper." },
+    { id: "growth", label: "Revenue growth", unit: "%", better: "high", info: "How fast sales grew in the last year." },
+    { id: "margin", label: "Profit margin", unit: "%", better: "high", info: "How much of every $1 of sales is profit." },
+    { id: "roe", label: "Return on equity", unit: "%", better: "high", info: "How well the company uses its owners' money." },
+    { id: "debt", label: "Debt to equity", unit: "x", better: "low", info: "Debt compared to its own money. Lower = less risky." },
+    { id: "div", label: "Dividend yield", unit: "%", better: "high", info: "Cash paid to shareholders each year, as % of the price." },
+    { id: "beta", label: "Beta", unit: "", better: "low", info: "How much the stock jumps around vs. the market. 1 = same as market." },
+    { id: "ret", label: "1-year return", unit: "%", better: "high", info: "How much the stock went up or down in the last 12 months." },
+    { id: "pb", label: "Price to book", unit: "x", better: "low", info: "Price compared to what the company owns. Lower = cheaper." },
+    { id: "mcap", label: "Market cap", unit: "$B", better: "high", info: "How big the company is. Bigger is usually more stable." },
+  ];
+  const PMAP = Object.fromEntries(PARAMS.map((p) => [p.id, p]));
+  const blankC = () => ({ cos: ["", ""], params: ["pe", "growth", "margin", "debt"], vals: {} });
+  let CS = load("pr-compare-v1", blankC());
+  const saveC = () => store("pr-compare-v1", CS);
+  const val = (pid, i) => { const v = CS.vals[pid] && CS.vals[pid][i]; const x = parseFloat(v); return v === "" || v == null || !isFinite(x) ? null : x; };
+  const fmtV = (p, x) => (p.unit === "$B" ? "$" + x.toLocaleString("en-US") + "B" : x.toLocaleString("en-US", { maximumFractionDigits: 2 }) + (p.unit === "%" ? "%" : p.unit === "x" ? "x" : ""));
+  const coName = (i) => (CS.cos[i] || "").trim() || `Company ${String.fromCharCode(65 + i)}`;
+
+  function analyse() {
+    const n = CS.cos.length;
+    const metrics = CS.params.map((pid) => {
+      const p = PMAP[pid];
+      const rows = [];
+      for (let i = 0; i < n; i++) { const x = val(pid, i); if (x !== null) rows.push({ i, x }); }
+      if (rows.length < 2) return { p, rows, winner: null };
+      const best = p.better === "low" ? Math.min(...rows.map((r) => r.x)) : Math.max(...rows.map((r) => r.x));
+      const winners = rows.filter((r) => r.x === best).map((r) => r.i);
+      const others = rows.filter((r) => !winners.includes(r.i));
+      let say;
+      if (winners.length > 1) say = `Tie between ${winners.map(coName).join(" and ")} (${fmtV(p, best)}).`;
+      else {
+        const w = coName(winners[0]);
+        const rest = others.map((r) => `${coName(r.i)} ${fmtV(p, r.x)}`).join(", ");
+        say = `${w} wins here with ${fmtV(p, best)}${rest ? ` (vs. ${rest})` : ""}. ${p.better === "low" ? "Lower is better" : "Higher is better"} for this one.`;
+      }
+      return { p, rows, winner: winners.length === 1 ? winners[0] : null, winners, say };
+    });
+    const wins = CS.cos.map(() => 0);
+    metrics.forEach((m) => (m.winners || []).forEach((i) => (wins[i] += m.winners.length > 1 ? 0.5 : 1)));
+    const counted = metrics.filter((m) => m.winners && m.winners.length).length;
+    const ranking = CS.cos.map((_, i) => ({ i, w: wins[i] })).sort((a, b) => b.w - a.w);
+    return { metrics, ranking, counted };
+  }
+
+  function renderCompare() {
+    const n = CS.cos.length;
+    view.innerHTML = `<section class="screen">
+      <p class="eyebrow">Companies · Compare companies</p>
+      <h2>Compare companies side by side.</h2>
+      <p class="lede">Pick the companies, pick what you want to compare, type the numbers. You'll see who wins on each one.</p>
+
+      <div class="group"><span class="label">1 · Companies (2 to 4)</span>
+        <div class="cos">${CS.cos.map((c, i) => `<div class="co"><input type="text" data-co="${i}" value="${esc(c)}" placeholder="Company ${String.fromCharCode(65 + i)} (e.g. Apple)" maxlength="30" aria-label="Company ${i + 1} name">${n > 2 ? `<button class="x" type="button" data-rmco="${i}">Remove</button>` : ""}</div>`).join("")}</div>
+        ${n < 4 ? `<div><button class="link" id="addCo" type="button">Add a company</button></div>` : ""}
+      </div>
+
+      <div class="group"><span class="label">2 · What do you want to compare?</span>
+        <div class="chips">${PARAMS.map((p) => `<button class="chip" type="button" data-pm="${p.id}" aria-pressed="${CS.params.includes(p.id)}">${p.label}</button>`).join("")}</div>
+      </div>
+
+      <div class="group"><span class="label">3 · Type the numbers</span>
+        <p class="small">You can find them on Yahoo Finance (search the company, then "Statistics") or in the company's annual report.</p>
+        ${CS.params.length ? `<div class="tablewrap"><table class="grid">
+          <thead><tr><th>Parameter</th>${CS.cos.map((_, i) => `<th id="h${i}">${esc(coName(i))}</th>`).join("")}</tr></thead>
+          <tbody>${CS.params.map((pid) => { const p = PMAP[pid]; return `<tr><td class="pl">${p.label}${p.unit ? ` (${p.unit})` : ""}<small>${p.info}</small></td>
+            ${CS.cos.map((_, i) => `<td><input type="number" step="any" inputmode="decimal" data-pv="${pid}" data-i="${i}" value="${esc(CS.vals[pid] && CS.vals[pid][i] != null ? CS.vals[pid][i] : "")}" aria-label="${p.label} for ${esc(coName(i))}"></td>`).join("")}</tr>`; }).join("")}</tbody>
+        </table></div>` : `<p class="small italic">Pick at least one thing to compare above.</p>`}
+      </div>
+
+      <div id="results"></div>
+      <div><button class="link" id="resetC" type="button">Clear everything</button></div>
+    </section>`;
+    view.querySelectorAll("[data-co]").forEach((el) => (el.oninput = () => {
+      CS.cos[+el.dataset.co] = el.value; saveC();
+      const h = $("#h" + el.dataset.co); if (h) h.textContent = coName(+el.dataset.co);
+      renderResults();
+    }));
+    view.querySelectorAll("[data-rmco]").forEach((b) => (b.onclick = () => {
+      const i = +b.dataset.rmco; CS.cos.splice(i, 1);
+      Object.keys(CS.vals).forEach((k) => { if (Array.isArray(CS.vals[k])) CS.vals[k].splice(i, 1); });
+      saveC(); renderCompare();
+    }));
+    const addCo = $("#addCo"); if (addCo) addCo.onclick = () => { CS.cos.push(""); saveC(); renderCompare(); };
+    view.querySelectorAll("[data-pm]").forEach((b) => (b.onclick = () => {
+      const id = b.dataset.pm;
+      CS.params = CS.params.includes(id) ? CS.params.filter((x) => x !== id) : [...CS.params, id];
+      CS.params.sort((a, b2) => PARAMS.findIndex((p) => p.id === a) - PARAMS.findIndex((p) => p.id === b2));
+      saveC(); renderCompare();
+    }));
+    view.querySelectorAll("[data-pv]").forEach((el) => (el.oninput = () => {
+      const k = el.dataset.pv; if (!Array.isArray(CS.vals[k])) CS.vals[k] = [];
+      CS.vals[k][+el.dataset.i] = el.value; saveC(); renderResults();
+    }));
+    $("#resetC").onclick = () => { CS = blankC(); saveC(); renderCompare(); };
+    renderResults();
+  }
+
+  function renderResults() {
+    const box = $("#results"); if (!box) return;
+    const A = analyse();
+    if (!A.counted) {
+      box.innerHTML = `<div class="group"><span class="label">4 · Results</span><p class="small italic">Fill in numbers for at least 2 companies and your results show up here.</p></div>`;
+      return;
+    }
+    const top = A.ranking[0];
+    const tie = A.ranking[1] && A.ranking[1].w === top.w;
+    box.innerHTML = `<div class="screen">
+      <span class="label">4 · Results</span>
+      <h3>Who wins on what</h3>
+      <div>${A.metrics.map((m) => {
+        if (!m.say) return `<div class="metric"><div class="mh"><span class="mt">${m.p.label}</span></div><p class="say">Not enough numbers yet.</p></div>`;
+        const maxAbs = Math.max(...m.rows.map((r) => Math.abs(r.x))) || 1;
+        return `<div class="metric"><div class="mh"><span class="mt">${m.p.label}</span><span class="rule">${m.p.better === "low" ? "Lower is better" : "Higher is better"}</span></div>
+          ${m.rows.map((r) => `<div class="bar ${m.winners.includes(r.i) ? "win" : ""}"><span class="n">${esc(coName(r.i))}</span><span class="track"><span class="fill" style="display:block;width:${Math.max(3, (Math.abs(r.x) / maxAbs) * 100)}%"></span></span><span class="val">${fmtV(m.p, r.x)}</span></div>`).join("")}
+          <p class="say">${esc(m.say)}</p></div>`;
+      }).join("")}</div>
+      <h3>Scoreboard</h3>
+      <div class="score">${A.ranking.map((r, k) => `<div class="row ${k === 0 && !tie && r.w > 0 ? "top" : ""}"><span>${esc(coName(r.i))}</span><span><b>${r.w % 1 ? r.w.toFixed(1) : r.w}</b> of ${A.counted} wins</span></div>`).join("")}</div>
+      <p class="small">${tie ? "It's a tie on the things you picked. Try adding more things to compare." : `On the things you picked, <b>${esc(coName(top.i))}</b> comes out on top.`} This only compares the numbers you typed in, it doesn't tell you what to buy.</p>
+      <div class="actions"><span></span><button class="btn primary" id="cpdf" type="button">Download PDF</button></div>
+      <p class="toast" id="ctoast"></p>
+    </div>`;
+    $("#cpdf").onclick = () => comparePDF(A);
+  }
+
+  function comparePDF(A) {
+    const toast = $("#ctoast");
+    try {
+      const names = CS.cos.map((_, i) => coName(i));
+      const p = pdfStart("Company comparison", names.join("  vs  "));
+      const head = ["PARAMETER", ...names.map((x) => x.toUpperCase()), "WINNER"];
+      const body = A.metrics.map((m) => [
+        `${m.p.label}${m.p.better === "low" ? " (lower = better)" : " (higher = better)"}`,
+        ...CS.cos.map((_, i) => { const x = val(m.p.id, i); return x === null ? "-" : fmtV(m.p, x); }),
+        m.winners && m.winners.length ? (m.winners.length > 1 ? "Tie" : names[m.winners[0]]) : "-",
+      ]);
+      let y = pdfTable(p, 172, "The numbers", head, body, {
+        didParseCell: (d) => { if (d.section === "body" && d.column.index === head.length - 1) { d.cell.styles.textColor = C.sage; d.cell.styles.fontStyle = "bold"; } },
+      });
+      y = pdfTable(p, y + 34, "Scoreboard", ["COMPANY", "WINS"], A.ranking.map((r) => [names[r.i], `${r.w % 1 ? r.w.toFixed(1) : r.w} of ${A.counted}`]), { columnStyles: { 1: { halign: "right" } } });
+      pdfLines(p, y + 34, "What it means", [...A.metrics.filter((m) => m.say).map((m) => `${m.p.label}: ${m.say} ${m.p.info}`), "This only compares the numbers typed in. It doesn't tell you what to buy."]);
+      return pdfFinish(p, "comparison-" + (slug(names.join("-vs-")) || "companies") + ".pdf", toast);
+    } catch (e) { pdfFail(toast); }
+  }
+
+  /* ================= Shared bits for the other tools ================= */
+  const n2 = (v) => { if (v === "" || v == null) return null; const x = parseFloat(String(v).replace(/[,$\s]/g, "")); return isFinite(x) ? x : null; };
+  const pct = (x, d = 1) => (x === null || !isFinite(x) ? "–" : (x * 100).toFixed(d) + "%");
+  const usd = (x, d = 0) => (x === null || !isFinite(x) ? "–" : (x < 0 ? "−" : "") + money(x, d));
+  const fx = (x, d = 2) => (x === null || !isFinite(x) ? "–" : x.toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d }));
+  const mean = (a) => a.reduce((s, x) => s + x, 0) / a.length;
+  const sd = (a) => { const m = mean(a); return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1)); };
+  const quant = (sorted, q) => { const i = (sorted.length - 1) * q, lo = Math.floor(i), hi = Math.ceil(i); return sorted[lo] + (sorted[hi] - sorted[lo]) * (i - lo); };
+  function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function gauss(r) { let u = 0, v = 0; while (u === 0) u = r(); while (v === 0) v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function parseSeries(text) {
+    return String(text || "").split(/\r?\n/).map((l) => {
+      const toks = l.split(/[,;\t ]+/).map((t) => parseFloat(t.replace(/[$"]/g, ""))).filter((x) => isFinite(x));
+      return toks.length ? toks[toks.length - 1] : null;
+    }).filter((x) => x !== null && x > 0);
+  }
+  function maxDD(eq) { let peak = eq[0], dd = 0; eq.forEach((v) => { peak = Math.max(peak, v); dd = Math.min(dd, v / peak - 1); }); return dd; }
+  const statTiles = (rows) => `<div class="stats">${rows.map(([k, v]) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("")}</div>`;
+  const ratingChip = (r) => `<span class="rating ${r}">${r === "good" ? "Strong" : r === "ok" ? "Okay" : "Weak"}</span>`;
+
+  // SVG line chart: series = [{name, color, data:[y|null], dash}], hlines = [{y, color, dash, label}]
+  function lineSVG(series, opts = {}) {
+    const W = 600, H = opts.h || 240, L = 54, R = 10, T = 10, B = 26;
+    const all = series.flatMap((s) => s.data).concat((opts.hlines || []).map((h) => h.y)).filter((v) => v !== null && isFinite(v));
+    if (!all.length) return "";
+    let lo = Math.min(...all), hi = Math.max(...all); if (hi === lo) { hi += 1; lo -= 1; }
+    const pad = (hi - lo) * 0.06; lo -= pad; hi += pad;
+    const n = Math.max(...series.map((s) => s.data.length));
+    const X = (i) => L + (i / Math.max(1, n - 1)) * (W - L - R), Y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+    const f = opts.yFmt || ((v) => fx(v, Math.abs(hi - lo) < 10 ? 2 : 0));
+    const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => lo + (hi - lo) * t);
+    let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opts.label || "Chart")}">`;
+    ticks.forEach((t) => { svg += `<line x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}" stroke="#EFE9E1" stroke-width="1"/><text x="${L - 6}" y="${Y(t) + 4}" text-anchor="end" font-size="10" fill="#8E847B" font-family="Jost, sans-serif">${esc(f(t))}</text>`; });
+    (opts.hlines || []).forEach((h) => { svg += `<line x1="${L}" x2="${W - R}" y1="${Y(h.y)}" y2="${Y(h.y)}" stroke="${h.color || "#8E847B"}" stroke-width="1" ${h.dash ? 'stroke-dasharray="4 4"' : ""}/>`; });
+    series.forEach((s) => {
+      let d = "", pen = false;
+      s.data.forEach((v, i) => { if (v === null || !isFinite(v)) { pen = false; return; } d += (pen ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1); pen = true; });
+      svg += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.w || 1.8}" ${s.dash ? 'stroke-dasharray="5 4"' : ""} stroke-linejoin="round"/>`;
+    });
+    if (opts.xLabels) { svg += `<text x="${L}" y="${H - 6}" font-size="10" fill="#8E847B" font-family="Jost, sans-serif">${esc(opts.xLabels[0])}</text><text x="${W - R}" y="${H - 6}" text-anchor="end" font-size="10" fill="#8E847B" font-family="Jost, sans-serif">${esc(opts.xLabels[1])}</text>`; }
+    svg += `</svg>`;
+    return `<div class="chart">${svg}<div class="legend2">${series.filter((s) => s.name).map((s) => `<span><i class="dot" style="background:${s.color}"></i>${esc(s.name)}</span>`).join("")}</div></div>`;
+  }
+  const hex2rgb = (h) => h.replace("#", "").match(/\w\w/g).map((x) => parseInt(x, 16));
+  function pdfChart(p, y, title, series, hlines = []) {
+    const { doc, M, W } = p, h = 170;
+    if (y > p.H - h - 90) { doc.addPage(); p.paint(); y = 60; }
+    doc.setFont("times", "normal"); doc.setFontSize(16); doc.setTextColor(...C.esp); doc.text(title, M, y);
+    const top = y + 14, L = M + 40, R = W - M, Bt = top + h;
+    const all = series.flatMap((s) => s.data).concat(hlines.map((x) => x.y)).filter((v) => v !== null && isFinite(v));
+    let lo = Math.min(...all), hi = Math.max(...all); if (hi === lo) { hi += 1; lo -= 1; }
+    const n = Math.max(...series.map((s) => s.data.length));
+    const X = (i) => L + (i / Math.max(1, n - 1)) * (R - L), Y = (v) => top + (1 - (v - lo) / (hi - lo)) * h;
+    doc.setDrawColor(...C.linen); doc.setLineWidth(0.5);
+    [lo, (lo + hi) / 2, hi].forEach((t) => { doc.line(L, Y(t), R, Y(t)); doc.setFontSize(7); doc.setTextColor(...C.taupe); doc.setFont("helvetica", "normal"); doc.text(fx(t, Math.abs(hi - lo) < 10 ? 2 : 0), L - 4, Y(t) + 2, { align: "right" }); });
+    hlines.forEach((hl) => { doc.setDrawColor(...hex2rgb(hl.color || "#8E847B")); doc.setLineDashPattern([3, 3], 0); doc.line(L, Y(hl.y), R, Y(hl.y)); doc.setLineDashPattern([], 0); });
+    series.forEach((s) => {
+      doc.setDrawColor(...hex2rgb(s.color)); doc.setLineWidth(1.1);
+      let prev = null;
+      s.data.forEach((v, i) => { if (v === null || !isFinite(v)) { prev = null; return; } const pt = [X(i), Y(v)]; if (prev) doc.line(prev[0], prev[1], pt[0], pt[1]); prev = pt; });
+    });
+    let lx = L; doc.setFontSize(8); doc.setTextColor(...C.taupe);
+    series.filter((s) => s.name).forEach((s) => { doc.setFillColor(...hex2rgb(s.color)); doc.circle(lx + 3, Bt + 14, 2.5, "F"); doc.text(s.name, lx + 9, Bt + 17); lx += doc.getTextWidth(s.name) + 26; });
+    return Bt + 40;
+  }
+  const pdfKV = (p, y, title, rows) => pdfTable(p, y, title, ["ITEM", "VALUE"], rows, { columnStyles: { 1: { halign: "right" } } });
+
+  // form helpers
+  const fText = (k, label, st, ph = "", cls = "") => `<div class="field ${cls}"><label for="f-${k}">${label}</label><input type="text" id="f-${k}" data-f="${k}" value="${esc(st[k] ?? "")}" placeholder="${esc(ph)}"></div>`;
+  const fNum = (k, label, st, ph = "", unit = "", cls = "") => `<div class="field ${cls}"><label for="f-${k}">${label}${unit ? ` <span class="u">(${unit})</span>` : ""}</label><input type="number" step="any" inputmode="decimal" id="f-${k}" data-f="${k}" value="${esc(st[k] ?? "")}" placeholder="${esc(ph)}"></div>`;
+  const fArea = (k, label, st, ph = "", rows = 6, cls = "full") => `<div class="field ${cls}"><label for="f-${k}">${label}</label><textarea id="f-${k}" data-f="${k}" rows="${rows}" placeholder="${esc(ph)}">${esc(st[k] ?? "")}</textarea></div>`;
+  const fSel = (k, label, st, opts, cls = "") => `<div class="field ${cls}"><label for="f-${k}">${label}</label><select id="f-${k}" data-f="${k}">${opts.map(([v, t]) => `<option value="${esc(v)}" ${String(st[k]) === String(v) ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></div>`;
+
+  // generic tool page
+  function toolPage(def) {
+    const key = "pr-t-" + def.id;
+    let st = load(key, def.blank());
+    const save = () => store(key, st);
+    let timer = null;
+    const draw = () => {
+      view.innerHTML = `<section class="screen">
+        <p class="eyebrow">${def.group} · ${def.title}</p>
+        <h2>${def.headline}</h2>
+        <p class="lede">${def.intro}</p>
+        <div class="toolbar"><button class="btn ghost sm" id="tEx" type="button">Load example</button><button class="link" id="tClr" type="button">Clear</button>${st.__ex ? `<span class="exnote">Example data (made up)</span>` : ""}</div>
+        <div class="fgrid">${def.form(st)}</div>
+        <div id="out"></div>
+      </section>`;
+      view.querySelectorAll("[data-f]").forEach((el) => (el.oninput = () => { st[el.dataset.f] = el.value; st.__ex = false; save(); clearTimeout(timer); timer = setTimeout(compute, el.tagName === "TEXTAREA" ? 300 : 120); }));
+      $("#tEx").onclick = () => { st = Object.assign(def.blank(), def.example(), { __ex: true }); save(); draw(); };
+      $("#tClr").onclick = () => { st = def.blank(); save(); draw(); };
+      if (def.bind) def.bind(st, () => { save(); draw(); }, () => { save(); compute(); });
+      compute();
+    };
+    const compute = () => {
+      const out = $("#out"); if (!out) return;
+      let res;
+      try { res = def.compute(st); } catch (e) { res = { html: `<p class="hint">Something in the numbers doesn't work. Check them and try again.</p>` }; }
+      if (!res || !res.ok) { out.innerHTML = `<div class="group"><span class="label">Results</span><p class="small italic">${(res && res.msg) || "Fill in the boxes above (or load the example) and your results show up here."}</p>${res && res.html ? res.html : ""}</div>`; return; }
+      out.innerHTML = `<div class="screen"><span class="label">Results</span>${res.html}
+        <div class="actions"><span></span><button class="btn primary" id="tPdf" type="button">Download PDF</button></div><p class="toast" id="tToast"></p></div>`;
+      $("#tPdf").onclick = () => { const t = $("#tToast"); try { const p = def.pdf(st, res); pdfFinish(p, def.id + (st.company || st.name ? "-" + slug(st.company || st.name) : "") + ".pdf", t); } catch (e) { pdfFail(t); } };
+      if (def.after) def.after(st, res);
+    };
+    draw();
+  }
+
+  /* ---------- Earnings call analyser ---------- */
+  const POS = "strong strength strengths growth grew growing record increase increased increases improve improved improvement improving exceed exceeded exceeding beat momentum robust solid confident confidence optimistic gain gains profitable profitability outperform outperformed expand expanded expansion success successful opportunity opportunities accelerate accelerated accelerating healthy pleased excellent upside favorable efficient efficiency innovation innovative resilient tailwind tailwinds".split(" ");
+  const NEG = "decline declined declining decrease decreased weak weaker weakness loss losses lower lowered challenging challenge challenges headwind headwinds difficult slowdown slow slower slowing pressure pressures risk risks concern concerns miss missed drop dropped fall fell impairment restructuring layoffs litigation downturn shortfall adverse negative delay delayed delays softness soft disappointing deteriorate deteriorated".split(" ");
+  const UNC = "may might could uncertain uncertainty approximately anticipate possible possibly depend depends depending assume assumption estimate estimates likely unclear volatile volatility fluctuate fluctuations unpredictable".split(" ");
+  const STOP = new Set("that this with have from they will were been their there which about would what your when also into more than them some just like very over only other these those because could should after before while where being does doing much many most such then here year years quarter quarters think going really know well thank thanks call question questions okay yeah great good please next maybe things thing want lets said says first second third operator".split(" "));
+  const TOPICS = [["AI", /\b(ai|artificial intelligence)\b/gi], ["Margins", /\bmargins?\b/gi], ["Pricing", /\bpric(e|es|ing)\b/gi], ["Demand", /\bdemand\b/gi], ["Costs", /\bcosts?\b/gi], ["Supply chain", /\bsupply\b/gi], ["Inflation", /\binflation\b/gi], ["Tariffs", /\btariffs?\b/gi], ["Buybacks", /\b(buybacks?|repurchases?)\b/gi], ["Dividend", /\bdividends?\b/gi], ["China", /\bchina\b/gi], ["Customers", /\bcustomers?\b/gi]];
+  const EX_TRANSCRIPT = `Good afternoon everyone and thanks for joining the Example Corp third quarter call.
+We delivered another strong quarter. Revenue grew 14% year over year to a record $2.1 billion, and gross margin improved by 120 basis points thanks to better pricing and lower costs.
+Demand for our cloud products remains robust, and customers are adopting our new AI features faster than we expected. We are very pleased with this momentum.
+That said, we did see some softness in our hardware business in Europe, and currency was a headwind of about 2%. Supply chain costs are still higher than before.
+Because of the strong first nine months, we are raising our full-year guidance. We now expect revenue growth of 12 to 13%, up from 10 to 11%.
+Of course, the macro environment remains uncertain and results could depend on consumer spending, which may slow in the coming months.
+We also returned $300 million to shareholders through buybacks and our dividend. We are confident in our strategy and the opportunities ahead.`;
+  const DEF_EARNINGS = {
+    id: "earnings", group: "Companies", title: "Earnings call analyser", headline: "What did management really say?",
+    intro: "Paste an earnings call transcript (you can find them on the company's investor relations page or sites like Motley Fool). We count the positive, negative and unsure words and look for guidance changes.",
+    blank: () => ({ company: "", quarter: "", text: "" }),
+    example: () => ({ company: "Example Corp", quarter: "Q3", text: EX_TRANSCRIPT }),
+    form: (st) => fText("company", "Company", st, "e.g. Apple") + fText("quarter", "Quarter", st, "e.g. Q3 2026") + fArea("text", "Transcript", st, "Paste the transcript here…", 10),
+    compute(st) {
+      const text = String(st.text || "");
+      const words = (text.toLowerCase().match(/[a-z']+/g) || []);
+      if (words.length < 30) return { ok: false, msg: "Paste a transcript (at least a few sentences) to see the analysis." };
+      const cnt = (list) => { const s = new Set(list); return words.filter((w) => s.has(w)).length; };
+      const pos = cnt(POS), neg = cnt(NEG), unc = cnt(UNC);
+      const tone = pos + neg ? (pos - neg) / (pos + neg) : 0;
+      const g = text.toLowerCase();
+      const gw = "(?:\\s+(?:our|the|its|full[- ]year|annual|fiscal|\\d{4}))*\\s+(?:guidance|outlook|forecast)";
+      const guidance = new RegExp("(rais|lift|increas|boost)\\w*" + gw).test(g) ? "Raised" : new RegExp("(lower|cut|reduc|trim)\\w*" + gw).test(g) ? "Lowered" : new RegExp("(reaffirm|maintain|reiterat|confirm)\\w*" + gw).test(g) ? "Kept the same" : "Not mentioned";
+      const freq = {}; words.forEach((w) => { if (w.length >= 4 && !STOP.has(w)) freq[w] = (freq[w] || 0) + 1; });
+      const top = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 10);
+      const topics = TOPICS.map(([n, re]) => [n, (text.match(re) || []).length]).filter((t) => t[1] > 0).sort((a, b) => b[1] - a[1]);
+      const sents = text.split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter((s) => s.split(/\s+/).length >= 5);
+      const sScore = (s) => { const w = s.toLowerCase().match(/[a-z']+/g) || []; const P = new Set(POS), N = new Set(NEG); return w.filter((x) => P.has(x)).length - w.filter((x) => N.has(x)).length; };
+      const scored = sents.map((s) => ({ s, v: sScore(s) })).sort((a, b) => b.v - a.v);
+      const best = scored[0] && scored[0].v > 0 ? scored[0].s : null, worst = scored.length && scored[scored.length - 1].v < 0 ? scored[scored.length - 1].s : null;
+      const label = tone > 0.2 ? "Positive" : tone < -0.2 ? "Negative" : "Mixed";
+      const vcls = tone > 0.2 ? "good" : tone < -0.2 ? "bad" : "mid";
+      const uncRate = unc / words.length * 100;
+      const summary = [
+        `The tone is ${label.toLowerCase()}: ${pos} positive words vs. ${neg} negative words.`,
+        `Guidance: ${guidance.toLowerCase()}.`,
+        `Uncertainty words make up ${uncRate.toFixed(1)}% of the call${uncRate > 1.5 ? ", which is quite a lot (management sounds unsure)" : ""}.`,
+        topics.length ? `They talked most about: ${topics.slice(0, 3).map((t) => t[0]).join(", ")}.` : "No big recurring topics found.",
+      ];
+      const html = `<div class="verdict ${vcls}"><span class="label">Overall tone</span><span class="vt">${label}</span><span class="small">Tone score ${tone.toFixed(2)} (from −1 very negative to +1 very positive)</span></div>
+        ${statTiles([["Positive words", pos], ["Negative words", neg], ["Unsure words", unc], ["Guidance", guidance]])}
+        <h3>In short</h3><ul class="small" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px">${summary.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>
+        ${topics.length ? `<div class="group"><span class="label">Topics mentioned</span><div class="chips">${topics.map(([n, c]) => `<span class="chip">${n} <b>${c}</b></span>`).join("")}</div></div>` : ""}
+        <div class="group"><span class="label">Most used words</span><div class="chips">${top.map(([w, c]) => `<span class="chip">${esc(w)} <b>${c}</b></span>`).join("")}</div></div>
+        ${best ? `<div class="group"><span class="label">Most positive sentence</span><p class="quote">${esc(best)}</p></div>` : ""}
+        ${worst ? `<div class="group"><span class="label">Most negative sentence</span><p class="quote">${esc(worst)}</p></div>` : ""}
+        <p class="small">This is a simple word count, so it can miss sarcasm or context. Use it as a first look, then read the call.</p>`;
+      return { ok: true, html, pos, neg, unc, tone, label, guidance, topics, top, best, worst, summary, words: words.length };
+    },
+    pdf(st, r) {
+      const p = pdfStart("Earnings call analysis", [st.company || "Company", st.quarter].filter(Boolean).join("  ·  "));
+      let y = pdfKV(p, 172, "Key numbers", [["Overall tone", `${r.label} (${r.tone.toFixed(2)})`], ["Positive words", r.pos], ["Negative words", r.neg], ["Unsure words", r.unc], ["Guidance", r.guidance], ["Words in transcript", r.words]]);
+      if (r.topics.length) y = pdfTable(p, y + 30, "Topics mentioned", ["TOPIC", "MENTIONS"], r.topics, { columnStyles: { 1: { halign: "right" } } });
+      const lines = [...r.summary];
+      if (r.best) lines.push("Most positive sentence: \"" + r.best.slice(0, 300) + "\"");
+      if (r.worst) lines.push("Most negative sentence: \"" + r.worst.slice(0, 300) + "\"");
+      pdfLines(p, y + 30, "In short", lines);
+      return p;
+    },
+  };
+
+  /* ---------- Fraud detector (Beneish M-Score) ---------- */
+  const BEN_ROWS = [["sales", "Revenue (sales)"], ["cogs", "Cost of goods sold"], ["ar", "Accounts receivable"], ["ca", "Current assets"], ["ppe", "Net PP&E (property, plant, equipment)"], ["ta", "Total assets"], ["dep", "Depreciation"], ["sga", "SG&A expenses"], ["cl", "Current liabilities"], ["ltd", "Long-term debt"]];
+  const BEN_INFO = {
+    DSRI: ["Days sales in receivables", 1.465, "Are customers taking longer to pay? A jump can mean fake or pushed sales."],
+    GMI: ["Gross margin index", 1.193, "Did margins get worse? Companies under pressure are more tempted to cheat."],
+    AQI: ["Asset quality index", 1.254, "More 'soft' assets than before? Can mean costs are being hidden as assets."],
+    SGI: ["Sales growth index", 1.607, "Very fast growth puts pressure on keeping it up."],
+    DEPI: ["Depreciation index", 1.077, "Slowing depreciation makes profits look bigger."],
+    SGAI: ["SG&A index", 1.041, "Overhead costs growing faster than sales."],
+    LVGI: ["Leverage index", 1.111, "More debt than before relative to assets."],
+    TATA: ["Total accruals to assets", 0.031, "Profit that isn't backed by real cash. One of the strongest red flags."],
+  };
+  const DEF_FRAUD = {
+    id: "fraud", group: "Companies", title: "Fraud detector", headline: "Do the numbers look manipulated?",
+    intro: "This uses the Beneish M-Score, a famous model that caught Enron early. Type numbers from the last two annual reports (income statement, balance sheet, cash flow). Same units for everything, e.g. millions.",
+    blank: () => ({ company: "" }),
+    example: () => ({ company: "Example Corp", sales_t: 1500, sales_p: 1100, cogs_t: 900, cogs_p: 620, ar_t: 330, ar_p: 160, ca_t: 700, ca_p: 520, ppe_t: 600, ppe_p: 560, ta_t: 2100, ta_p: 1600, dep_t: 40, dep_p: 52, sga_t: 210, sga_p: 170, cl_t: 420, cl_p: 300, ltd_t: 500, ltd_p: 380, ni: 160, cfo: 30 }),
+    form: (st) => fText("company", "Company", st, "e.g. Example Corp", "full") +
+      `<div class="field full"><span class="label">Numbers from the reports</span><div class="tablewrap"><table class="pairs"><thead><tr><th>Item</th><th>This year</th><th>Last year</th></tr></thead><tbody>
+      ${BEN_ROWS.map(([k, l]) => `<tr><td>${l}</td><td><input type="number" step="any" data-f="${k}_t" value="${esc(st[k + "_t"] ?? "")}" aria-label="${l} this year"></td><td><input type="number" step="any" data-f="${k}_p" value="${esc(st[k + "_p"] ?? "")}" aria-label="${l} last year"></td></tr>`).join("")}
+      <tr><td>Net income</td><td><input type="number" step="any" data-f="ni" value="${esc(st.ni ?? "")}" aria-label="Net income this year"></td><td class="small">not needed</td></tr>
+      <tr><td>Cash from operations</td><td><input type="number" step="any" data-f="cfo" value="${esc(st.cfo ?? "")}" aria-label="Cash from operations this year"></td><td class="small">not needed</td></tr>
+      </tbody></table></div></div>`,
+    compute(st) {
+      const g = (k) => n2(st[k]);
+      const need = BEN_ROWS.flatMap(([k]) => [k + "_t", k + "_p"]).concat(["ni", "cfo"]);
+      const missing = need.filter((k) => g(k) === null).length;
+      if (missing) return { ok: false, msg: `Fill in all the boxes to get the score (${missing} still empty). Tip: press "Load example" to see how it works.` };
+      const d = (a, b) => (b ? a / b : NaN);
+      const t = (k) => g(k + "_t"), pv = (k) => g(k + "_p");
+      const gm = (s) => d(g("sales_" + s) - g("cogs_" + s), g("sales_" + s));
+      const aq = (s) => 1 - d(g("ca_" + s) + g("ppe_" + s), g("ta_" + s));
+      const depr = (s) => d(g("dep_" + s), g("dep_" + s) + g("ppe_" + s));
+      const R = {
+        DSRI: d(d(t("ar"), t("sales")), d(pv("ar"), pv("sales"))),
+        GMI: d(gm("p"), gm("t")),
+        AQI: d(aq("t"), aq("p")),
+        SGI: d(t("sales"), pv("sales")),
+        DEPI: d(depr("p"), depr("t")),
+        SGAI: d(d(t("sga"), t("sales")), d(pv("sga"), pv("sales"))),
+        LVGI: d(d(t("cl") + t("ltd"), t("ta")), d(pv("cl") + pv("ltd"), pv("ta"))),
+        TATA: d(g("ni") - g("cfo"), t("ta")),
+      };
+      if (Object.values(R).some((v) => !isFinite(v))) return { ok: false, msg: "Some numbers give a division by zero. Check that sales, assets and margins aren't zero." };
+      const M = -4.84 + 0.92 * R.DSRI + 0.528 * R.GMI + 0.404 * R.AQI + 0.892 * R.SGI + 0.115 * R.DEPI - 0.172 * R.SGAI + 4.679 * R.TATA - 0.327 * R.LVGI;
+      const risky = M > -1.78;
+      const flags = Object.keys(R).filter((k) => R[k] > BEN_INFO[k][1]);
+      const html = `<div class="verdict ${risky ? "bad" : "good"}"><span class="label">M-Score</span><span class="vt">${M.toFixed(2)} · ${risky ? "Red flag" : "Looks okay"}</span>
+          <span class="small">${risky ? "Above −1.78, so the numbers look like those of companies that manipulated earnings. Worth a closer look." : "Below −1.78, so the numbers don't look like typical manipulators."} ${flags.length ? `${flags.length} of 8 signs look suspicious.` : "None of the 8 signs look suspicious."}</span></div>
+        <h3>The 8 signs</h3>
+        <div class="rlist">${Object.keys(R).map((k) => `<div class="ritem"><span class="rn">${BEN_INFO[k][0]} (${k})<small>${BEN_INFO[k][2]} Red flag above ${BEN_INFO[k][1]}.</small></span><span class="rv">${R[k].toFixed(2)}</span>${R[k] > BEN_INFO[k][1] ? '<span class="rating bad">Suspicious</span>' : '<span class="rating good">Normal</span>'}</div>`).join("")}</div>
+        <p class="small">A high score doesn't prove fraud, it just means "look closer". The model works best for non-financial companies (not banks).</p>`;
+      return { ok: true, html, R, M, risky, flags };
+    },
+    pdf(st, r) {
+      const p = pdfStart("Fraud check (Beneish M-Score)", st.company || "Company");
+      let y = pdfKV(p, 172, "Result", [["M-Score", r.M.toFixed(2)], ["Verdict", r.risky ? "Red flag (above -1.78)" : "Looks okay (below -1.78)"], ["Suspicious signs", `${r.flags.length} of 8`]]);
+      y = pdfTable(p, y + 30, "The 8 signs", ["SIGN", "VALUE", "RED FLAG ABOVE", "STATUS"], Object.keys(r.R).map((k) => [`${BEN_INFO[k][0]} (${k})`, r.R[k].toFixed(2), BEN_INFO[k][1], r.R[k] > BEN_INFO[k][1] ? "Suspicious" : "Normal"]), {
+        columnStyles: { 1: { halign: "right" }, 2: { halign: "right" } },
+        didParseCell: (d) => { if (d.section === "body" && d.column.index === 3) { d.cell.styles.textColor = d.cell.raw === "Suspicious" ? C.rose : C.sage; d.cell.styles.fontStyle = "bold"; } },
+      });
+      pdfLines(p, y + 30, "What it means", Object.keys(r.R).map((k) => `${k}: ${BEN_INFO[k][2]}`).concat(["A high score doesn't prove fraud, it just means look closer."]));
+      return p;
+    },
+  };
+
+  /* ---------- Monte Carlo ---------- */
+  const DEF_MC = {
+    id: "montecarlo", group: "Your portfolio", title: "Monte Carlo simulation", headline: "What could your money turn into?",
+    intro: "Nobody knows the future, so we simulate lots of possible ones. Each run picks random good and bad months based on the return and risk you type in.",
+    blank: () => ({ start: 10000, monthly: 200, years: 10, ret: 7, vol: 15, sims: 1000, goal: "" }),
+    example: () => ({ start: 10000, monthly: 200, years: 10, ret: 7, vol: 15, sims: 1000, goal: 50000 }),
+    form: (st) => fNum("start", "Starting amount", st, "10000", "$") + fNum("monthly", "Added every month", st, "200", "$") + fNum("years", "Years", st, "10") +
+      fNum("goal", "Goal (optional)", st, "e.g. 50000", "$") + fNum("ret", "Expected return per year", st, "7", "%") + fNum("vol", "Volatility per year", st, "15", "%") +
+      fSel("sims", "Number of simulations", st, [["500", "500"], ["1000", "1,000"], ["5000", "5,000"]]) +
+      `<p class="small full">Rough guide: stocks ≈ 7–10% return with 15–20% volatility, bonds ≈ 3–4% with 5–6%, a 60/40 mix ≈ 6% with 10%.</p>`,
+    compute(st) {
+      const start = n2(st.start) ?? 0, monthly = n2(st.monthly) ?? 0, years = Math.round(n2(st.years) ?? 0), ret = (n2(st.ret) ?? 0) / 100, vol = (n2(st.vol) ?? 0) / 100;
+      const N = Math.min(5000, Math.max(100, Math.round(n2(st.sims) ?? 1000))), goal = n2(st.goal);
+      if (years < 1 || years > 50) return { ok: false, msg: "Years should be between 1 and 50." };
+      if (start <= 0 && monthly <= 0) return { ok: false, msg: "Type a starting amount or a monthly amount." };
+      if (vol < 0 || vol > 1.5) return { ok: false, msg: "Volatility should be between 0% and 150%." };
+      const r = rng(12345), mu = ret / 12, s = vol / Math.sqrt(12), months = years * 12;
+      const yearly = Array.from({ length: years + 1 }, () => new Float64Array(N));
+      const firstYear = new Float64Array(N), ends = new Float64Array(N);
+      for (let k = 0; k < N; k++) {
+        let v = start, g = 1; yearly[0][k] = v;
+        for (let m = 1; m <= months; m++) {
+          const x = Math.max(-0.95, mu + s * gauss(r));
+          v = v * (1 + x) + monthly; if (m <= 12) g *= 1 + x;
+          if (m % 12 === 0) yearly[m / 12][k] = v;
+        }
+        firstYear[k] = g - 1; ends[k] = v;
+      }
+      const P = yearly.map((arr) => { const a = Array.from(arr).sort((x, y) => x - y); return { p10: quant(a, 0.1), p50: quant(a, 0.5), p90: quant(a, 0.9) }; });
+      const contrib = Array.from({ length: years + 1 }, (_, y) => start + monthly * 12 * y);
+      const endSorted = Array.from(ends).sort((a, b) => a - b), fy = Array.from(firstYear).sort((a, b) => a - b);
+      const lossProb = ends.filter((v) => v < contrib[years]).length / N;
+      const goalProb = goal ? ends.filter((v) => v >= goal).length / N : null;
+      const var95 = -quant(fy, 0.05);
+      const html = statTiles([["Normal case (median)", usd(P[years].p50)], ["Bad case (10%)", usd(P[years].p10)], ["Good case (90%)", usd(P[years].p90)], ["You put in", usd(contrib[years])]]) +
+        lineSVG([{ name: "Good case (90%)", color: "#6F7D64", data: P.map((x) => x.p90) }, { name: "Normal (median)", color: "#9C8370", data: P.map((x) => x.p50), w: 2.4 }, { name: "Bad case (10%)", color: "#A2675C", data: P.map((x) => x.p10) }, { name: "Money you put in", color: "#8E847B", data: contrib, dash: true }], { yFmt: (v) => "$" + Math.round(v / 1000) + "k", xLabels: ["Today", `Year ${years}`], label: "Simulated portfolio value" }) +
+        `<ul class="small" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px">
+          <li>In half of the ${N.toLocaleString()} simulations you end with more than <b>${usd(P[years].p50)}</b> after ${years} years.</li>
+          <li>Chance of ending with less than you put in: <b>${pct(lossProb)}</b>.</li>
+          ${goal ? `<li>Chance of reaching your goal of ${usd(goal)}: <b>${pct(goalProb)}</b>.</li>` : ""}
+          <li>In a bad first year (1 in 20), your starting money could drop about <b>${pct(var95)}</b>${start > 0 ? ` (${usd(start * var95)})` : ""}.</li></ul>
+        <p class="small">Real markets can have bigger crashes than this simple model expects, so treat the bad case as "could be worse".</p>`;
+      return { ok: true, html, P, contrib, years, N, lossProb, goalProb, goal, var95, start, monthly, ret, vol };
+    },
+    pdf(st, r) {
+      const p = pdfStart("Monte Carlo simulation", `${usd(r.start)} start  ·  ${usd(r.monthly)}/month  ·  ${r.years} years  ·  ${pct(r.ret)} return  ·  ${pct(r.vol)} volatility`);
+      let y = pdfKV(p, 172, "Results", [["Simulations", r.N.toLocaleString()], ["Normal case (median)", usd(r.P[r.years].p50)], ["Bad case (10th percentile)", usd(r.P[r.years].p10)], ["Good case (90th percentile)", usd(r.P[r.years].p90)], ["Money put in", usd(r.contrib[r.years])], ["Chance of ending below what you put in", pct(r.lossProb)]].concat(r.goal ? [["Chance of reaching " + usd(r.goal), pct(r.goalProb)]] : []).concat([["Bad first year (95% VaR)", pct(r.var95)]]));
+      y = pdfChart(p, y + 30, "Possible paths", [{ name: "Good (90%)", color: "#6F7D64", data: r.P.map((x) => x.p90) }, { name: "Median", color: "#9C8370", data: r.P.map((x) => x.p50) }, { name: "Bad (10%)", color: "#A2675C", data: r.P.map((x) => x.p10) }, { name: "Put in", color: "#8E847B", data: r.contrib }]);
+      pdfTable(p, y + 10, "Year by year", ["YEAR", "BAD (10%)", "MEDIAN", "GOOD (90%)", "PUT IN"], r.P.map((x, i) => [i, usd(x.p10), usd(x.p50), usd(x.p90), usd(r.contrib[i])]).slice(1), { columnStyles: { 1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right" }, 4: { halign: "right" } } });
+      return p;
+    },
+  };
+
+  /* ---------- Moving average crossover ---------- */
+  function exampleTrend(seed, n, start) { const r = rng(seed); let p = start; const out = []; for (let i = 0; i < n; i++) { p *= Math.exp(0.0003 + 0.0016 * Math.sin(i / 45) + 0.012 * gauss(r)); out.push(p.toFixed(2)); } return out.join("\n"); }
+  const DEF_MA = {
+    id: "macross", group: "Trading strategies", title: "Moving average crossover", headline: "Does the crossover strategy beat buy & hold?",
+    intro: "The rule: be invested when the short moving average is above the long one, sit in cash when it's below. Paste daily closing prices (oldest first). You can copy them from Yahoo Finance → Historical data.",
+    blank: () => ({ name: "", prices: "", short: 20, long: 50, cost: 0.1 }),
+    example: () => ({ name: "Example stock", prices: exampleTrend(7, 500, 100), short: 20, long: 50, cost: 0.1 }),
+    form: (st) => fText("name", "Stock", st, "e.g. AAPL", "full") + fNum("short", "Short average", st, "20", "days") + fNum("long", "Long average", st, "50", "days") + fNum("cost", "Cost per trade", st, "0.1", "%") + `<div></div>` +
+      fArea("prices", "Prices (one per line, oldest first)", st, "182.31\n183.05\n181.90\n…  (a 'date, price' format also works)", 8),
+    compute(st) {
+      const px = parseSeries(st.prices), S = Math.round(n2(st.short) ?? 20), L = Math.round(n2(st.long) ?? 50), cost = (n2(st.cost) ?? 0) / 100;
+      if (S < 2 || L <= S) return { ok: false, msg: "The long average has to be longer than the short one (e.g. 20 and 50)." };
+      if (px.length < L + 20) return { ok: false, msg: `Paste at least ${L + 20} prices (you have ${px.length}).` };
+      const sma = (w) => px.map((_, i) => (i < w - 1 ? null : mean(px.slice(i - w + 1, i + 1))));
+      const sS = sma(S), sL = sma(L), st0 = L - 1;
+      let eq = 1, inPos = false, trades = 0, entry = 0, wins = 0, closed = 0;
+      const eqS = [], eqB = [];
+      for (let i = st0; i < px.length; i++) {
+        if (i > st0 && inPos) eq *= px[i] / px[i - 1];
+        const sig = sS[i] > sL[i];
+        if (sig !== inPos) { eq *= 1 - cost; if (sig) { trades++; entry = px[i]; } else { closed++; if (px[i] > entry) wins++; } inPos = sig; }
+        eqS.push(eq); eqB.push(px[i] / px[st0]);
+      }
+      const n = eqS.length - 1, yrs = n / 252;
+      const totS = eqS[n] - 1, totB = eqB[n] - 1;
+      const cagr = (t) => (yrs > 0 ? Math.pow(1 + t, 1 / yrs) - 1 : null);
+      const ddS = maxDD(eqS), ddB = maxDD(eqB);
+      const beat = totS > totB;
+      const pad = Array(st0).fill(null);
+      const html = `<div class="verdict ${beat ? "good" : "mid"}"><span class="label">Result</span><span class="vt">${beat ? "The strategy beat buy & hold" : "Buy & hold did better"}</span><span class="small">Strategy ${pct(totS)} vs. buy & hold ${pct(totB)} over ${n} trading days. Right now the signal is <b>${inPos ? "in the market (bullish)" : "in cash (bearish)"}</b>.</span></div>` +
+        statTiles([["Strategy return", pct(totS)], ["Buy & hold", pct(totB)], ["Strategy max drop", pct(ddS)], ["Buy & hold max drop", pct(ddB)], ["Trades", trades], ["Winning trades", closed ? `${wins} of ${closed}` : "–"]]) +
+        `<h3>Price and averages</h3>` + lineSVG([{ name: "Price", color: "#C7AE98", data: px, w: 1.2 }, { name: `${S}-day average`, color: "#6F7D64", data: sS }, { name: `${L}-day average`, color: "#3B3430", data: sL }], { xLabels: ["Oldest", "Latest"], label: "Price with moving averages" }) +
+        `<h3>Growth of $1</h3>` + lineSVG([{ name: "Strategy", color: "#9C8370", data: pad.concat(eqS), w: 2.2 }, { name: "Buy & hold", color: "#8E847B", data: pad.concat(eqB), dash: true }], { yFmt: (v) => "$" + v.toFixed(2), xLabels: ["Oldest", "Latest"], label: "Equity curves" }) +
+        `<p class="small">"Max drop" is the biggest fall from a high point. The strategy usually loses less in crashes but can miss part of the rallies.</p>`;
+      return { ok: true, html, px, sS, sL, eqS, eqB, pad, totS, totB, ddS, ddB, trades, wins, closed, inPos, S, L, n, cagrS: cagr(totS), cagrB: cagr(totB), cost };
+    },
+    pdf(st, r) {
+      const p = pdfStart("Moving average crossover", `${st.name || "Stock"}  ·  ${r.S}-day vs ${r.L}-day average  ·  ${r.n} trading days`);
+      let y = pdfKV(p, 172, "Results", [["Strategy total return", pct(r.totS)], ["Buy & hold total return", pct(r.totB)], ["Strategy return per year", pct(r.cagrS)], ["Buy & hold return per year", pct(r.cagrB)], ["Strategy max drop", pct(r.ddS)], ["Buy & hold max drop", pct(r.ddB)], ["Trades", r.trades], ["Winning trades", r.closed ? `${r.wins} of ${r.closed}` : "-"], ["Cost per trade", pct(r.cost, 2)], ["Signal now", r.inPos ? "In the market (bullish)" : "In cash (bearish)"]]);
+      y = pdfChart(p, y + 30, "Price and averages", [{ name: "Price", color: "#C7AE98", data: r.px }, { name: `${r.S}-day`, color: "#6F7D64", data: r.sS }, { name: `${r.L}-day`, color: "#3B3430", data: r.sL }]);
+      pdfChart(p, y + 10, "Growth of $1", [{ name: "Strategy", color: "#9C8370", data: r.pad.concat(r.eqS) }, { name: "Buy & hold", color: "#8E847B", data: r.pad.concat(r.eqB) }]);
+      return p;
+    },
+  };
+
+  /* ---------- Pairs trading ---------- */
+  function examplePair() { const r = rng(42); let b = 50, s = 0; const A = [], B = []; for (let i = 0; i < 300; i++) { b *= Math.exp(0.0002 + 0.013 * gauss(r)); s = 0.92 * s + 0.012 * gauss(r); B.push(b.toFixed(2)); A.push((1.6 * b * Math.exp(s)).toFixed(2)); } return { a: A.join("\n"), b: B.join("\n") }; }
+  const DEF_PAIRS = {
+    id: "pairs", group: "Trading strategies", title: "Pairs trading", headline: "When two similar stocks drift apart, bet on them coming back.",
+    intro: "Pick two stocks that usually move together (like Coca-Cola and Pepsi). Paste their daily prices for the same days, oldest first. We measure how far apart they are (the z-score) and test trading it.",
+    blank: () => ({ nameA: "", nameB: "", a: "", b: "", win: 20, entry: 2, exit: 0.5 }),
+    example: () => { const e = examplePair(); return { nameA: "Stock A", nameB: "Stock B", a: e.a, b: e.b, win: 20, entry: 2, exit: 0.5 }; },
+    form: (st) => fText("nameA", "Stock A", st, "e.g. KO") + fText("nameB", "Stock B", st, "e.g. PEP") +
+      fArea("a", "Prices of A (oldest first)", st, "60.12\n60.45\n…", 7, "") + fArea("b", "Prices of B (same days)", st, "170.30\n171.02\n…", 7, "") +
+      fNum("win", "Look-back window", st, "20", "days") + fNum("entry", "Enter trade at z-score", st, "2") + fNum("exit", "Exit trade at z-score", st, "0.5"),
+    compute(st) {
+      let A = parseSeries(st.a), B = parseSeries(st.b);
+      const n = Math.min(A.length, B.length);
+      const W = Math.round(n2(st.win) ?? 20), E = n2(st.entry) ?? 2, X = n2(st.exit) ?? 0.5;
+      if (n < W + 20) return { ok: false, msg: `Paste at least ${W + 20} prices for each stock (you have ${A.length} and ${B.length}).` };
+      if (W < 5) return { ok: false, msg: "The look-back window should be at least 5 days." };
+      if (E <= X) return { ok: false, msg: "The entry z-score should be bigger than the exit one (e.g. 2 and 0.5)." };
+      A = A.slice(-n); B = B.slice(-n);
+      const la = A.map(Math.log), lb = B.map(Math.log);
+      const ma = mean(la), mb = mean(lb);
+      const cov = la.reduce((s, x, i) => s + (x - ma) * (lb[i] - mb), 0), vb = lb.reduce((s, x) => s + (x - mb) ** 2, 0);
+      const beta = cov / vb, alpha = ma - beta * mb;
+      const spread = la.map((x, i) => x - alpha - beta * lb[i]);
+      const z = spread.map((_, i) => { if (i < W - 1) return null; const w = spread.slice(i - W + 1, i + 1); const s = sd(w); return s ? (spread[i] - mean(w)) / s : 0; });
+      const ra = la.slice(1).map((x, i) => x - la[i]), rb = lb.slice(1).map((x, i) => x - lb[i]);
+      const mra = mean(ra), mrb = mean(rb);
+      const corr = ra.reduce((s, x, i) => s + (x - mra) * (rb[i] - mrb), 0) / Math.sqrt(ra.reduce((s, x) => s + (x - mra) ** 2, 0) * rb.reduce((s, x) => s + (x - mrb) ** 2, 0));
+      let pos = 0, cum = 0, entryCum = 0, trades = 0, wins = 0, closed = 0; const eq = [];
+      for (let i = 0; i < n; i++) {
+        if (i > 0) cum += pos * ((la[i] - la[i - 1]) - beta * (lb[i] - lb[i - 1])) / (1 + Math.abs(beta));
+        eq.push(cum);
+        if (z[i] === null) continue;
+        if (pos === 0) { if (z[i] > E) { pos = -1; trades++; entryCum = cum; } else if (z[i] < -E) { pos = 1; trades++; entryCum = cum; } }
+        else if ((pos === 1 && z[i] >= -X) || (pos === -1 && z[i] <= X)) { closed++; if (cum > entryCum) wins++; pos = 0; }
+      }
+      const zNow = z[n - 1], nA = st.nameA || "A", nB = st.nameB || "B";
+      const signal = zNow > E ? `${nA} looks expensive vs. ${nB}: the rule says sell ${nA}, buy ${nB}.` : zNow < -E ? `${nA} looks cheap vs. ${nB}: the rule says buy ${nA}, sell ${nB}.` : "They're not far apart right now, so there's no trade signal.";
+      const total = Math.exp(cum) - 1;
+      const corrMsg = corr > 0.7 ? "They move together a lot. Good for pairs trading." : corr > 0.4 ? "They move together a bit. Could work, but be careful." : "They don't really move together. Pairs trading probably won't work well here.";
+      const html = `<div class="verdict ${Math.abs(zNow) > E ? "mid" : "good"}"><span class="label">Signal today (z-score ${zNow.toFixed(2)})</span><span class="vt">${esc(signal)}</span></div>` +
+        statTiles([["Correlation", corr.toFixed(2)], ["Hedge ratio", beta.toFixed(2)], ["Trades", trades], ["Winning trades", closed ? `${wins} of ${closed}` : "–"], ["Backtest return", pct(total)]]) +
+        `<p class="small">${corrMsg} The hedge ratio means: for every $1 of ${esc(nA)}, use about $${beta.toFixed(2)} of ${esc(nB)} on the other side.</p>` +
+        `<h3>How far apart they are (z-score)</h3>` + lineSVG([{ name: "z-score", color: "#9C8370", data: z }], { hlines: [{ y: E, color: "#A2675C", dash: true }, { y: -E, color: "#A2675C", dash: true }, { y: X, color: "#6F7D64", dash: true }, { y: -X, color: "#6F7D64", dash: true }, { y: 0, color: "#8E847B" }], xLabels: ["Oldest", "Latest"], yFmt: (v) => v.toFixed(1), label: "Z-score of the spread" }) +
+        `<p class="small">Red lines = enter a trade (±${E}). Green lines = close it (±${X}). Above the top red line, ${esc(nA)} is "too expensive" compared to ${esc(nB)}.</p>` +
+        `<h3>Backtest: growth of the strategy</h3>` + lineSVG([{ name: "Strategy", color: "#6F7D64", data: eq.map((c) => Math.exp(c)), w: 2.2 }], { yFmt: (v) => "$" + v.toFixed(2), xLabels: ["Oldest", "Latest"], label: "Pairs strategy equity" }) +
+        `<p class="small">No trading costs included. Pairs can stop moving together for good, so this can lose money too.</p>`;
+      return { ok: true, html, z, eq, beta, corr, trades, wins, closed, total, zNow, signal, E, X, n, nA, nB, corrMsg };
+    },
+    pdf(st, r) {
+      const p = pdfStart("Pairs trading", `${r.nA}  vs  ${r.nB}  ·  ${r.n} days`);
+      let y = pdfKV(p, 172, "Results", [["Correlation of daily returns", r.corr.toFixed(2)], ["Hedge ratio", r.beta.toFixed(2)], ["Z-score today", r.zNow.toFixed(2)], ["Entry / exit z-score", `${r.E} / ${r.X}`], ["Trades", r.trades], ["Winning trades", r.closed ? `${r.wins} of ${r.closed}` : "-"], ["Backtest return (no costs)", pct(r.total)]]);
+      y = pdfChart(p, y + 30, "Z-score", [{ name: "z-score", color: "#9C8370", data: r.z }], [{ y: r.E, color: "#A2675C" }, { y: -r.E, color: "#A2675C" }, { y: r.X, color: "#6F7D64" }, { y: -r.X, color: "#6F7D64" }]);
+      y = pdfChart(p, y + 10, "Strategy growth of $1", [{ name: "Strategy", color: "#6F7D64", data: r.eq.map((c) => Math.exp(c)) }]);
+      pdfLines(p, y + 10, "What it means", [r.signal, r.corrMsg, "No trading costs included. Pairs can stop moving together, so this can lose money too."]);
+      return p;
+    },
+  };
+
+  /* ---------- Investment memo ---------- */
+  function memoPrompt(st) {
+    return `Act as a finance professor reviewing a student's investment memo. Be honest and keep it simple.
+
+Company: ${st.company || "?"} (${st.ticker || "?"})
+My recommendation: ${st.rec || "?"} · Time horizon: ${st.horizon || "?"}
+Current price: ${st.price || "?"} · My target price: ${st.target || "?"}
+
+My thesis:
+${st.thesis || "-"}
+
+Catalysts:
+${st.catalysts || "-"}
+
+Risks:
+${st.risks || "-"}
+
+Valuation:
+${st.valuation || "-"}
+
+Please:
+1. Point out the weak spots in my thesis.
+2. List important risks I missed.
+3. Tell me which numbers or data I should check.
+4. Say if my target price looks reasonable and why.
+5. Give me a grade out of 10 and one thing to improve.`;
+  }
+  const DEF_MEMO = {
+    id: "memo", group: "Companies", title: "Investment memo", headline: "Write your stock idea like a pro.",
+    intro: "Fill in the boxes and you get a clean one-page memo as a PDF. You also get a ready-made prompt to paste into an AI (ChatGPT, Claude…) to get feedback on your idea.",
+    blank: () => ({ company: "", ticker: "", rec: "Buy", horizon: "12 months", price: "", target: "", author: "", thesis: "", catalysts: "", risks: "", valuation: "" }),
+    example: () => ({ company: "Example Coffee Co.", ticker: "EXCF", rec: "Buy", horizon: "12 months", price: 80, target: 96, author: "Student analyst",
+      thesis: "People keep buying coffee even when money is tight, and the company is opening 300 new stores a year. Its app makes customers come back more often.",
+      catalysts: "New stores in Asia\nPrice increase next quarter\nLoyalty app reaching 50 million users",
+      risks: "Coffee bean prices going up\nCompetition from cheaper chains\nSlower spending if there's a recession",
+      valuation: "Trades at 22x earnings vs. 26x for similar companies. If it gets to 25x next year's earnings, the price would be around $96." }),
+    form: (st) => fText("company", "Company", st, "e.g. Apple") + fText("ticker", "Ticker", st, "e.g. AAPL") +
+      fSel("rec", "Recommendation", st, [["Buy", "Buy"], ["Hold", "Hold"], ["Sell", "Sell"]]) + fText("horizon", "Time horizon", st, "e.g. 12 months") +
+      fNum("price", "Current price", st, "", "$") + fNum("target", "Target price", st, "", "$") + fText("author", "Your name", st, "", "full") +
+      fArea("thesis", "Thesis: why this stock?", st, "In 2–3 sentences, why will this stock go up (or down)?", 4) +
+      fArea("catalysts", "Catalysts (one per line)", st, "What could make the price move soon?", 3) +
+      fArea("risks", "Risks (one per line)", st, "What could go wrong?", 3) +
+      fArea("valuation", "Valuation", st, "Is it cheap or expensive? Compare P/E, growth, peers…", 3),
+    compute(st) {
+      if (!String(st.company || "").trim() || !String(st.thesis || "").trim()) return { ok: false, msg: "Add at least the company name and your thesis to see the memo." };
+      const price = n2(st.price), target = n2(st.target);
+      const up = price && target ? target / price - 1 : null;
+      const list = (t) => String(t || "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+      const sec = (h, body) => (body ? `<div><h4>${h}</h4>${body}</div>` : "");
+      const ul = (items) => (items.length ? `<ul style="margin:4px 0 0;padding-left:18px">${items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>` : "");
+      const html = `<div class="memo">
+          <span class="label">Investment memo${st.author ? " · " + esc(st.author) : ""}</span>
+          <h3 style="font-size:1.8rem">${esc(st.company)}${st.ticker ? ` (${esc(String(st.ticker).toUpperCase())})` : ""}</h3>
+          ${statTiles([["Recommendation", esc(st.rec || "-")], ["Target price", target ? usd(target, 2) : "–"], ["Upside", up === null ? "–" : pct(up)], ["Horizon", esc(st.horizon || "-")]])}
+          ${sec("Thesis", `<p>${esc(st.thesis)}</p>`)}${sec("Catalysts", ul(list(st.catalysts)))}${sec("Risks", ul(list(st.risks)))}${sec("Valuation", st.valuation ? `<p>${esc(st.valuation)}</p>` : "")}
+        </div>
+        <div class="group"><span class="label">Get feedback from an AI</span><p class="small">Copy this and paste it into ChatGPT or Claude.</p>
+          <textarea class="copybox" id="mPrompt" readonly aria-label="AI prompt">${esc(memoPrompt(st))}</textarea>
+          <div><button class="btn ghost sm" id="mCopy" type="button">Copy prompt</button> <span class="small" id="mCopied"></span></div></div>`;
+      return { ok: true, html, up, price, target, list };
+    },
+    after() {
+      const b = $("#mCopy"); if (!b) return;
+      b.onclick = async () => { const ta = $("#mPrompt"); try { await navigator.clipboard.writeText(ta.value); $("#mCopied").textContent = "Copied."; } catch (e) { ta.focus(); ta.select(); $("#mCopied").textContent = "Selected: press Cmd+C (or Ctrl+C) to copy."; } };
+    },
+    pdf(st, r) {
+      const p = pdfStart(`${st.company}${st.ticker ? " (" + String(st.ticker).toUpperCase() + ")" : ""}`, `Investment memo${st.author ? "  ·  " + st.author : ""}`);
+      let y = pdfKV(p, 172, "Summary", [["Recommendation", st.rec || "-"], ["Current price", r.price ? usd(r.price, 2) : "-"], ["Target price", r.target ? usd(r.target, 2) : "-"], ["Upside", r.up === null ? "-" : pct(r.up)], ["Time horizon", st.horizon || "-"]]);
+      y = pdfLines(p, y + 30, "Thesis", [st.thesis]);
+      if (r.list(st.catalysts).length) y = pdfLines(p, y + 14, "Catalysts", r.list(st.catalysts));
+      if (r.list(st.risks).length) y = pdfLines(p, y + 14, "Risks", r.list(st.risks));
+      if (String(st.valuation || "").trim()) pdfLines(p, y + 14, "Valuation", [st.valuation]);
+      return p;
+    },
+  };
+
+  /* ---------- Financial statement analyser ---------- */
+  const FS_FIELDS = [["revenue", "Revenue"], ["cogs", "Cost of goods sold"], ["opinc", "Operating income"], ["interest", "Interest expense"], ["ni", "Net income"], ["ta", "Total assets"], ["equity", "Shareholders' equity"], ["ca", "Current assets"], ["inventory", "Inventory"], ["cl", "Current liabilities"], ["debt", "Total debt"], ["cfo", "Cash from operations"], ["capex", "Capital expenditures"], ["rev_prev", "Revenue last year (optional)"], ["ni_prev", "Net income last year (optional)"]];
+  const DEF_FS = {
+    id: "statements", group: "Companies", title: "Financial statement analyser", headline: "Is this company healthy?",
+    intro: "Type the numbers from the company's annual report (or Yahoo Finance → Financials). Use the same units for everything, e.g. millions. We calculate the key ratios and rate each one.",
+    blank: () => ({ company: "" }),
+    example: () => ({ company: "Example Corp", revenue: 5000, cogs: 2900, opinc: 750, interest: 60, ni: 520, ta: 6200, equity: 2800, ca: 2100, inventory: 600, cl: 1300, debt: 1900, cfo: 820, capex: 310, rev_prev: 4500, ni_prev: 470 }),
+    form: (st) => fText("company", "Company", st, "e.g. Nike", "full") + FS_FIELDS.map(([k, l]) => fNum(k, l, st)).join(""),
+    compute(st) {
+      const g = (k) => n2(st[k]);
+      const core = ["revenue", "ni", "ta", "equity"];
+      if (core.some((k) => g(k) === null)) return { ok: false, msg: "Fill in at least revenue, net income, total assets and equity. The more you fill, the more ratios you get." };
+      const d = (a, b) => (a === null || b === null || !b ? null : a / b);
+      const rev = g("revenue");
+      const items = [
+        ["Gross margin", d(rev - (g("cogs") ?? NaN), rev), "pct", [0.4, 0.2], "How much is left from sales after paying for the product itself."],
+        ["Operating margin", d(g("opinc"), rev), "pct", [0.15, 0.05], "Profit from the main business, before interest and taxes."],
+        ["Net margin", d(g("ni"), rev), "pct", [0.1, 0.03], "What's left as real profit from every $1 of sales."],
+        ["Return on equity (ROE)", d(g("ni"), g("equity")), "pct", [0.15, 0.08], "Profit compared to the owners' money in the company."],
+        ["Return on assets (ROA)", d(g("ni"), g("ta")), "pct", [0.07, 0.03], "Profit compared to everything the company owns."],
+        ["Asset turnover", d(rev, g("ta")), "x", [1, 0.5], "How many dollars of sales each $1 of assets brings in."],
+        ["Current ratio", d(g("ca"), g("cl")), "x", [1.5, 1], "Can it pay the bills due this year? Above 1 means yes."],
+        ["Quick ratio", g("ca") !== null && g("inventory") !== null ? d(g("ca") - g("inventory"), g("cl")) : null, "x", [1, 0.7], "Same idea, but without counting inventory (harder to sell fast)."],
+        ["Debt to equity", d(g("debt"), g("equity")), "x", [0.5, 1.5], "How much it borrowed vs. the owners' money. Lower is safer.", true],
+        ["Interest coverage", d(g("opinc"), g("interest")), "x", [8, 3], "How many times profit covers the interest payments."],
+        ["Free cash flow margin", g("cfo") !== null && g("capex") !== null ? d(g("cfo") - Math.abs(g("capex")), rev) : null, "pct", [0.1, 0], "Cash left after investing in the business, per $1 of sales."],
+        ["Revenue growth", g("rev_prev") !== null ? d(rev - g("rev_prev"), g("rev_prev")) : null, "pct", [0.1, 0], "How much sales grew vs. last year."],
+        ["Net income growth", g("ni_prev") !== null ? d(g("ni") - g("ni_prev"), Math.abs(g("ni_prev"))) : null, "pct", [0.1, 0], "How much profit grew vs. last year."],
+      ].filter((x) => x[1] !== null && isFinite(x[1])).map(([name, v, fmt, [a, b], info, low]) => {
+        const rate = low ? (v <= a ? "good" : v <= b ? "ok" : "bad") : (v >= a ? "good" : v >= b ? "ok" : "bad");
+        return { name, v, shown: fmt === "pct" ? pct(v) : fx(v) + "x", rate, info };
+      });
+      const fcf = g("cfo") !== null && g("capex") !== null ? g("cfo") - Math.abs(g("capex")) : null;
+      const good = items.filter((i) => i.rate === "good"), bad = items.filter((i) => i.rate === "bad");
+      const score = items.length ? (items.reduce((s, i) => s + (i.rate === "good" ? 2 : i.rate === "ok" ? 1 : 0), 0) / (items.length * 2)) * 10 : 0;
+      const vcls = score >= 7 ? "good" : score >= 4 ? "mid" : "bad";
+      const html = `<div class="verdict ${vcls}"><span class="label">Health score</span><span class="vt">${score.toFixed(1)} / 10</span><span class="small">${good.length} strong, ${items.length - good.length - bad.length} okay, ${bad.length} weak out of ${items.length} ratios.${fcf !== null ? ` Free cash flow: ${usd(fcf)} (same units you typed).` : ""}</span></div>
+        <div class="rlist">${items.map((i) => `<div class="ritem"><span class="rn">${i.name}<small>${i.info}</small></span><span class="rv">${i.shown}</span>${ratingChip(i.rate)}</div>`).join("")}</div>
+        ${good.length ? `<p class="small"><b>Good:</b> ${good.map((i) => i.name.toLowerCase()).join(", ")}.</p>` : ""}${bad.length ? `<p class="small"><b>Watch out:</b> ${bad.map((i) => i.name.toLowerCase()).join(", ")}.</p>` : ""}
+        <p class="small">These are general rules of thumb. What's "good" changes a lot by industry (a supermarket has small margins, a software company big ones), so compare with similar companies.</p>`;
+      return { ok: true, html, items, score, good, bad, fcf };
+    },
+    pdf(st, r) {
+      const p = pdfStart("Financial statement analysis", st.company || "Company");
+      let y = pdfKV(p, 172, "Summary", [["Health score", r.score.toFixed(1) + " / 10"], ["Strong ratios", r.good.length], ["Weak ratios", r.bad.length]].concat(r.fcf !== null ? [["Free cash flow", usd(r.fcf)]] : []));
+      y = pdfTable(p, y + 30, "Ratios", ["RATIO", "VALUE", "RATING", "WHAT IT MEANS"], r.items.map((i) => [i.name, i.shown, i.rate === "good" ? "Strong" : i.rate === "ok" ? "Okay" : "Weak", i.info]), {
+        columnStyles: { 1: { halign: "right" }, 3: { cellWidth: 200 } },
+        didParseCell: (d) => { if (d.section === "body" && d.column.index === 2) { d.cell.styles.textColor = d.cell.raw === "Strong" ? C.sage : d.cell.raw === "Weak" ? C.rose : C.mocha; d.cell.styles.fontStyle = "bold"; } },
+      });
+      pdfLines(p, y + 30, "Note", ["These are general rules of thumb. What's good changes by industry, so compare with similar companies."]);
+      return p;
+    },
+  };
+
+  /* ---------- Portfolio risk analyser ---------- */
+  const DEF_RISK = {
+    id: "risk", group: "Your portfolio", title: "Portfolio risk analyser", headline: "How risky is your portfolio, really?",
+    intro: "List what you own with its weight, the return you expect and its volatility (how much it jumps around per year). We work out the risk of the whole thing and which holding adds the most risk.",
+    blank: () => ({ amount: 10000, rf: 4, corr: 0.5, rows: [{ t: "", w: "", r: "", v: "" }, { t: "", w: "", r: "", v: "" }] }),
+    example: () => ({ amount: 20000, rf: 4, corr: 0.4, rows: [{ t: "VOO", w: 40, r: 9, v: 16 }, { t: "AAPL", w: 25, r: 11, v: 28 }, { t: "TSLA", w: 15, r: 14, v: 55 }, { t: "BND", w: 20, r: 4, v: 6 }] }),
+    form: (st) => fNum("amount", "Portfolio value", st, "10000", "$") + fNum("rf", "Risk-free rate", st, "4", "% per year, e.g. a savings account") +
+      fNum("corr", "How much they move together", st, "0.5", "0 = not at all, 1 = exactly") + `<p class="small">Volatility tip: big stable stocks ≈ 20–30%, an S&P 500 fund ≈ 15–18%, bonds ≈ 5–7%, very wild stocks 50%+.</p>` +
+      `<div class="field full"><div class="rowh head"><span class="label">Ticker</span><span class="label">Weight %</span><span class="label">Return %/yr</span><span class="label">Volatility %</span><span></span></div>
+      ${st.rows.map((r, i) => `<div class="rowh" style="margin-top:6px"><input type="text" data-row="${i}" data-k="t" value="${esc(r.t)}" placeholder="Ticker" aria-label="Ticker"><input type="number" step="any" data-row="${i}" data-k="w" value="${esc(r.w)}" placeholder="Weight %" aria-label="Weight %"><input type="number" step="any" data-row="${i}" data-k="r" value="${esc(r.r)}" placeholder="Return %" aria-label="Expected return %"><input type="number" step="any" data-row="${i}" data-k="v" value="${esc(r.v)}" placeholder="Volatility %" aria-label="Volatility %"><button class="x" type="button" data-rmrow="${i}">Remove</button></div>`).join("")}
+      <div style="margin-top:8px"><button class="link" id="addRow" type="button">Add a holding</button></div></div>`,
+    bind(st, redraw, recompute) {
+      view.querySelectorAll("[data-row]").forEach((el) => (el.oninput = () => { st.rows[+el.dataset.row][el.dataset.k] = el.value; st.__ex = false; recompute(); }));
+      view.querySelectorAll("[data-rmrow]").forEach((b) => (b.onclick = () => { st.rows.splice(+b.dataset.rmrow, 1); if (!st.rows.length) st.rows.push({ t: "", w: "", r: "", v: "" }); redraw(); }));
+      $("#addRow").onclick = () => { st.rows.push({ t: "", w: "", r: "", v: "" }); redraw(); };
+    },
+    compute(st) {
+      const H = st.rows.map((r) => ({ t: String(r.t || "").trim().toUpperCase() || "?", w: n2(r.w), r: n2(r.r), v: n2(r.v) })).filter((h) => h.w !== null && h.w > 0 && h.r !== null && h.v !== null);
+      if (H.length < 1) return { ok: false, msg: "Add at least one holding with its weight, return and volatility." };
+      const rho = Math.max(-1, Math.min(1, n2(st.corr) ?? 0.5)), rf = (n2(st.rf) ?? 0) / 100, amt = n2(st.amount) ?? 0;
+      const wsum = H.reduce((s, h) => s + h.w, 0);
+      H.forEach((h) => { h.wn = h.w / wsum; h.rr = h.r / 100; h.vv = h.v / 100; });
+      const ER = H.reduce((s, h) => s + h.wn * h.rr, 0);
+      const mcov = H.map((hi) => H.reduce((s, hj, j) => s + hj.wn * hi.vv * hj.vv * (hi === hj ? 1 : rho), 0));
+      const variance = H.reduce((s, h, i) => s + h.wn * mcov[i], 0), vol = Math.sqrt(Math.max(0, variance));
+      H.forEach((h, i) => (h.rc = variance ? (h.wn * mcov[i]) / variance : 0));
+      const sharpe = vol ? (ER - rf) / vol : null;
+      const hhi = H.reduce((s, h) => s + h.wn ** 2, 0), eff = 1 / hhi;
+      const divRatio = vol ? H.reduce((s, h) => s + h.wn * h.vv, 0) / vol : null;
+      const var95 = 1.645 * vol - ER, bad = 2 * vol - ER;
+      const topW = H.reduce((a, b) => (b.wn > a.wn ? b : a)), topR = H.reduce((a, b) => (b.rc > a.rc ? b : a));
+      const level = vol < 0.08 ? ["Low risk", "good"] : vol < 0.15 ? ["Medium risk", "mid"] : ["High risk", "bad"];
+      const notes = [];
+      notes.push(`${topR.t} is ${pct(topR.wn, 0)} of your money but ${pct(topR.rc, 0)} of your risk.`);
+      if (topW.wn > 0.25) notes.push(`${topW.t} is more than 25% of the portfolio. That's a lot in one place.`);
+      if (eff < 5) notes.push(`You're about as diversified as owning ${eff.toFixed(1)} equal holdings. More different holdings would spread the risk.`);
+      if (sharpe !== null) notes.push(sharpe > 0.5 ? "The Sharpe ratio is good: you get a fair return for the risk you take." : sharpe > 0.2 ? "The Sharpe ratio is okay. You could probably get the same return with a bit less risk." : "The Sharpe ratio is low: you take a lot of risk for the return you expect.");
+      if (Math.abs(wsum - 100) > 0.5) notes.push(`Your weights add up to ${fx(wsum, 1)}%, so we scaled them to 100%.`);
+      const html = `<div class="verdict ${level[1]}"><span class="label">Overall</span><span class="vt">${level[0]}: ${pct(vol)} volatility per year</span><span class="small">Expected return ${pct(ER)} per year. In a normal year the value could easily move ${pct(vol, 0)} up or down.</span></div>` +
+        statTiles([["Expected return", pct(ER)], ["Volatility", pct(vol)], ["Sharpe ratio", sharpe === null ? "–" : sharpe.toFixed(2)], ["Bad year (1 in 20)", amt ? usd(-Math.max(0, var95) * amt) : pct(-var95)], ["Very bad year (1 in 40)", amt ? usd(-Math.max(0, bad) * amt) : pct(-bad)], ["Diversification", `${eff.toFixed(1)} holdings`]]) +
+        `<h3>Money vs. risk</h3><div>${H.map((h) => `<div class="metric" style="padding:10px 0"><div class="mh"><span>${esc(h.t)}</span><span class="small">${pct(h.wn, 0)} of money · ${pct(h.rc, 0)} of risk</span></div>
+          <div class="bar"><span class="n small">Money</span><span class="track"><span class="fill" style="display:block;width:${(h.wn * 100).toFixed(1)}%;background:#C7AE98"></span></span><span class="val">${pct(h.wn, 0)}</span></div>
+          <div class="bar win"><span class="n small">Risk</span><span class="track"><span class="fill" style="display:block;width:${Math.max(0, h.rc * 100).toFixed(1)}%;background:#A2675C"></span></span><span class="val">${pct(h.rc, 0)}</span></div></div>`).join("")}</div>
+        <ul class="small" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px">${notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>
+        <p class="small">This uses one average correlation for every pair and assumes normal returns, so real crashes can be worse. Diversification ratio: ${divRatio === null ? "–" : divRatio.toFixed(2)} (higher = the holdings balance each other out more).</p>`;
+      return { ok: true, html, H, ER, vol, sharpe, eff, var95, bad, amt, rho, rf, notes, level };
+    },
+    pdf(st, r) {
+      const p = pdfStart("Portfolio risk analysis", `${r.H.length} holdings${r.amt ? "  ·  " + usd(r.amt) : ""}  ·  average correlation ${r.rho}`);
+      let y = pdfKV(p, 172, "Results", [["Overall", r.level[0]], ["Expected return per year", pct(r.ER)], ["Volatility per year", pct(r.vol)], ["Sharpe ratio", r.sharpe === null ? "-" : r.sharpe.toFixed(2)], ["Bad year (95% VaR)", r.amt ? usd(-Math.max(0, r.var95) * r.amt) : pct(-r.var95)], ["Very bad year (2 standard deviations)", r.amt ? usd(-Math.max(0, r.bad) * r.amt) : pct(-r.bad)], ["Effective number of holdings", r.eff.toFixed(1)]]);
+      y = pdfTable(p, y + 30, "Holdings", ["TICKER", "WEIGHT", "RETURN", "VOLATILITY", "SHARE OF RISK"], r.H.map((h) => [h.t, pct(h.wn), pct(h.rr), pct(h.vv), pct(h.rc)]), { columnStyles: { 1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right" }, 4: { halign: "right" } } });
+      pdfLines(p, y + 30, "What it means", r.notes);
+      return p;
+    },
+  };
+
+  const TOOLS = [DEF_EARNINGS, DEF_FRAUD, DEF_MC, DEF_MA, DEF_PAIRS, DEF_MEMO, DEF_FS, DEF_RISK];
+
+  /* ================= Router ================= */
+  const ROUTES = { home: renderHome, builder: renderBuilder, compare: renderCompare };
+  TOOLS.forEach((d) => (ROUTES[d.id] = () => toolPage(d)));
+  function route() {
+    const r = (location.hash || "#home").slice(1);
+    const key = ROUTES[r] ? r : "home";
+    document.querySelectorAll(".nav a").forEach((a) => (a.dataset.r === key ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+    ROUTES[key]();
+  }
+  window.addEventListener("hashchange", () => { route(); window.scrollTo({ top: 0 }); });
+  window.__test = { builderPDF: () => builderPDF(buildPlan()), comparePDF: () => comparePDF(analyse()) };
+  route();
+})();
+</script>
+</body>
+</html>
