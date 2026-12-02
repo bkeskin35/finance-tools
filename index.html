@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Ten simple finance tools: build a portfolio, analyse risk, compare companies, check financial statements, test trading strategies. Every result as a PDF.">
-<title>Portfolio Rebalancer</title>
+<title>Finance Tools</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Jost:wght@300;400;500&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -263,7 +263,7 @@ select { font: 400 1rem var(--sans); color: var(--espresso); background: var(--w
 <body>
 <div class="wrap">
   <header class="top">
-    <a class="logo" href="#home">Portfolio Rebalancer</a>
+    <a class="logo" href="#home">Finance Tools</a>
     <nav class="nav" aria-label="Sections">
       <a href="#home" data-r="home">All tools</a>
     </nav>
@@ -293,7 +293,7 @@ select { font: 400 1rem var(--sans); color: var(--espresso); background: var(--w
     const paint = () => { doc.setFillColor(...C.ivory); doc.rect(0, 0, W, H, "F"); };
     paint();
     doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(...C.taupe);
-    doc.text("PORTFOLIO REBALANCER", M, 60, { charSpace: 2 });
+    doc.text("FINANCE TOOLS", M, 60, { charSpace: 2 });
     doc.text(new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }).toUpperCase(), W - M, 60, { align: "right", charSpace: 1 });
     doc.setFont("times", "normal"); doc.setFontSize(32); doc.setTextColor(...C.esp); doc.text(title, M, 108);
     doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(...C.taupe); doc.text(subtitle, M, 130);
